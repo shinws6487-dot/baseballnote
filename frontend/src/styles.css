@@ -436,3 +436,101 @@ button:focus-visible, a:focus-visible, select:focus-visible, input:focus-visible
 .record-search { display: flex; gap: 8px; }
 .record-search input { flex: 1; min-width: 0; height: 44px; border-radius: 12px; border: 1px solid var(--line-strong); background: var(--card); padding: 0 12px; font-size: 16px; }
 .record-search .small-button { flex: none; width: auto; padding: 0 16px; }
+
+/* AI 코치 도우미 */
+.ai-open { width: 100%; text-align: left; font: inherit; color: inherit; cursor: pointer; }
+.ai-badge { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; flex-shrink: 0;
+  border-radius: 999px; background: var(--brand); color: #fff; font-size: 12px; font-weight: 800; letter-spacing: 0.02em; }
+.ai-card strong .ai-badge { width: 24px; height: 24px; font-size: 10px; margin-right: 4px; vertical-align: middle; }
+.ai-card { display: flex; flex-direction: column; gap: 10px; }
+.ai-thread { display: flex; flex-direction: column; gap: 8px; }
+.ai-msg { max-width: 92%; border-radius: 14px; padding: 10px 12px; margin: 0; }
+.ai-msg-user { align-self: flex-end; background: var(--brand); color: #fff; }
+.ai-msg-ai { align-self: flex-start; background: var(--ground); border: 1px solid var(--line); }
+.ai-text { margin: 0; white-space: pre-wrap; line-height: 1.6; font-size: 14px; }
+.ai-safety { margin: 0 0 6px; padding: 8px 10px; border-radius: 10px; background: #fdecee; border-left: 4px solid var(--stitch); font-size: 13px; line-height: 1.5; }
+.ai-sources { margin-top: 6px; font-size: 12px; color: var(--ink-2); }
+.ai-sources ul { margin: 4px 0 0; padding-left: 16px; }
+.ai-card .chips .chip { text-align: left; }
+.ai-notes { margin: 0 0 6px; padding: 8px 10px; border-radius: 10px; background: var(--brand-soft); font-size: 13px; line-height: 1.5; }
+.ai-notes ul { margin: 4px 0 0; padding-left: 16px; }
+
+/* ---------- 내 계정 · 개인정보 처리방침 ---------- */
+.consent { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border-radius: 12px; background: var(--ground); border: 1px solid var(--line); }
+.consent p { line-height: 1.6; }
+.account-card { display: flex; flex-direction: column; gap: 12px; }
+.account-card h2 { font-size: 16px; font-weight: 800; }
+.account-card .grid-2 a { text-decoration: none; color: inherit; }
+.danger-card { border-color: #f1b8b2; }
+.delete-list { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; line-height: 1.6; }
+.privacy-section { display: flex; flex-direction: column; gap: 8px; }
+.privacy-section h2 { font-size: 15px; font-weight: 800; }
+.privacy-section ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; font-size: 14px; line-height: 1.65; }
+
+/* ---------- 결과 화면: 메모·컨디션 고치기 ---------- */
+.record-note { display: flex; align-items: center; gap: 12px; padding: 12px 16px; }
+.record-note-text { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.record-note-form { display: flex; flex-direction: column; gap: 12px; }
+.record-note-save { padding: 0 24px; }
+
+/* ---------- 신고 · 차단 ---------- */
+.report-box { display: flex; flex-direction: column; gap: 8px; width: 100%; padding: 12px; border-radius: 12px; background: var(--ground); border: 1px solid var(--line); }
+.report-detail { height: 40px; border-radius: 10px; border: 1px solid var(--line-strong); background: var(--card); padding: 0 12px; }
+.comment-tools { display: flex; flex-wrap: wrap; gap: 6px; align-items: flex-start; }
+.post-actions { flex-wrap: wrap; }
+.report-cta { border-color: #f1b8b2; }
+.report-row { display: flex; flex-direction: column; gap: 8px; }
+.report-excerpt { margin: 0; padding: 8px 12px; border-left: 3px solid var(--line-strong); background: var(--ground); border-radius: 0 8px 8px 0; word-break: break-word; }
+.blocked-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.notice-box { background: var(--orange-soft); color: var(--orange-text); border-color: transparent; }
+
+/* ---------- 누적 투구 수 ---------- */
+.workload-summary { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.workload-summary .stat { display: flex; flex-direction: column; gap: 4px; padding: 12px; min-width: 0; }
+.stat-number { font-family: var(--font-display); font-size: 22px; font-weight: 400; line-height: 1.2; }
+.day-bars { display: grid; grid-template-columns: repeat(28, 1fr); gap: 2px; height: 120px; align-items: end; margin-bottom: 6px; }
+.day-bar { height: 100%; display: flex; align-items: flex-end; justify-content: center; border-radius: 3px; }
+.day-bar.is-today { background: var(--brand-soft); }
+.bar-fill { width: 100%; border-radius: 3px 3px 0 0; background: var(--brand); }
+.bar-fill.from-video { background: var(--brand); opacity: 0.45; }
+.bar-unknown { width: 100%; border-bottom: 2px dotted var(--line-strong); }
+.bar-rest { font-size: 9px; color: var(--muted); writing-mode: vertical-rl; padding-bottom: 2px; }
+.legend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin-top: 6px; }
+.legend-dot { display: inline-block; width: 10px; height: 10px; border-radius: 2px; background: var(--brand); }
+.legend-dot.from-video { opacity: 0.45; }
+.legend-line { display: inline-block; width: 14px; border-bottom: 2px dotted var(--line-strong); }
+.date-input { height: 44px; border-radius: 12px; border: 1px solid var(--line-strong); background: var(--card); padding: 0 10px; }
+
+/* ---------- 코치용 팀 한눈에 보기 ---------- */
+.overview-row { display: flex; flex-direction: column; gap: 10px; }
+.overview-head { display: flex; align-items: center; gap: 8px; }
+.overview-shared { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 10px 12px; border-radius: 10px; background: var(--ground); color: inherit; text-decoration: none; }
+.overview-checks { margin: 0; padding-left: 16px; color: var(--orange-text); line-height: 1.6; }
+.overview-facts { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; color: var(--muted); }
+.overdue { color: #b42318; }
+/* 목록(ul)으로 만든 카드 묶음: 브라우저 기본 들여쓰기·점 없애기 */
+ul.card-list { list-style: none; margin: 0; padding: 0; }
+/* 누를 수 없는 위험 버튼은 흐리게 (이유를 고르기 전의 '신고하기', 비밀번호 전의 '탈퇴') */
+.danger-button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+/* ---------- 처음 쓰는 사람 안내 (홈) ---------- */
+.first-steps { display: flex; flex-direction: column; gap: 12px; border-left: 4px solid var(--brand); }
+.first-steps ol { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 10px; }
+.first-steps li p { margin: 4px 0 0; }
+.first-steps .fs-done { color: var(--muted); }
+.first-steps .fs-done strong { font-weight: 500; }
+.first-steps .fs-now::marker { color: var(--brand); font-weight: 700; }
+
+/* ---------- 휴대폰에 보관한 영상 (인터넷이 약할 때) ---------- */
+.pending-card { display: flex; flex-direction: column; gap: 8px; border-left: 4px solid var(--orange); }
+.pending-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; padding: 8px 0; border-top: 1px solid var(--line); }
+.pending-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.error-text { color: #b42318; }
+
+/* ---------- 컨디션 공유 체크 · 과제로 제출 ---------- */
+.condition-share { padding: 12px; background: var(--ground); box-shadow: none; }
+.check-row { display: flex; align-items: flex-start; gap: 10px; cursor: pointer; }
+.check-row input { width: 20px; height: 20px; margin-top: 2px; accent-color: var(--brand); flex: none; }
+.assignment-submit { display: flex; flex-direction: column; gap: 10px; }
+.assignment-submit select { height: 44px; border-radius: 12px; border: 1px solid var(--line-strong); background: var(--card); padding: 0 10px; }
+.task select { height: 44px; border-radius: 12px; border: 1px solid var(--line-strong); background: var(--card); padding: 0 10px; }

@@ -24,6 +24,7 @@ export default function AuthPage({ mode }) {
   const [nickname, setNickname] = useState('')
   const [password, setPassword] = useState('')
   const [password2, setPassword2] = useState('')
+  const [agree, setAgree] = useState(false) // 개인정보 처리방침 동의 (가입할 때만)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
@@ -36,9 +37,13 @@ export default function AuthPage({ mode }) {
       setError('비밀번호 확인이 맞지 않아요.')
       return
     }
+    if (isSignup && !agree) {
+      setError('개인정보 처리방침에 동의해야 가입할 수 있어요.')
+      return
+    }
     setBusy(true)
     try {
-      if (isSignup) await signup(username, nickname, password)
+      if (isSignup) await signup(username, nickname, password, agree)
       else await login(username, password)
       navigate(next, { replace: true })
     } catch (err) {
@@ -112,6 +117,23 @@ export default function AuthPage({ mode }) {
               onChange={(e) => setPassword2(e.target.value)}
               required
             />
+          </div>
+        )}
+
+        {isSignup && (
+          <div className="consent">
+            <p className="small muted">
+              올린 영상(몸의 움직임)과 분석 결과, 컨디션(통증 여부 포함)을 저장해요. 다른 곳에 넘기지 않고,
+              탈퇴하면 바로 지워져요.{' '}
+              {/* 새 탭으로 열어요: 같은 탭에서 열면 지금까지 입력한 내용이 사라져요 */}
+              <Link to="/privacy" target="_blank" rel="noopener" className="link-text">
+                개인정보 처리방침 전체 보기
+              </Link>
+            </p>
+            <label className="check">
+              <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} />
+              개인정보 처리방침을 읽었고 동의해요 (필수)
+            </label>
           </div>
         )}
 

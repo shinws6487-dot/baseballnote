@@ -4,6 +4,8 @@ import { getAnalysis, listAnalyses, myAssignments } from '../api.js'
 import { useAuth } from '../authContext.js'
 import BallSeam from '../components/BallSeam.jsx'
 import { ErrorBox, Loading, TabBar } from '../components/Common.jsx'
+import FirstSteps from '../components/FirstSteps.jsx'
+import PendingUploads from '../components/PendingUploads.jsx'
 import { ArrowRight, CameraIcon, ChevronRight } from '../components/Icons.jsx'
 import { VIDEO_KINDS, dueLabel, formatDate, formatDelta, metricsFor, pitchLabel, shortDate } from '../format.js'
 
@@ -13,11 +15,12 @@ const STATUS = {
 }
 
 export default function Home() {
-  const { user, logout } = useAuth()
+  const { user } = useAuth()
   const [items, setItems] = useState(null)
   const [latest, setLatest] = useState(null) // 가장 최근 완료 기록 (이전 기록 정보 포함)
   const [error, setError] = useState('')
   const [tasks, setTasks] = useState([]) // 코치가 낸, 아직 안 한 과제
+  const doneCount = (items ?? []).filter((a) => a.status === 'done').length
 
   useEffect(() => {
     let alive = true
@@ -47,9 +50,10 @@ export default function Home() {
         <BallSeam className="hero-ball" />
         <div className="hero-top">
           <span className="hero-greet">{user.nickname}님, 오늘도 한 구씩</span>
-          <button type="button" className="text-button hero-logout" onClick={logout}>
-            로그아웃
-          </button>
+          {/* 로그아웃·닉네임·비밀번호·탈퇴는 '내 계정' 화면에 모았어요 */}
+          <Link to="/account" className="text-button hero-logout">
+            내 계정
+          </Link>
         </div>
         <h1>내 야구 노트</h1>
         <Link to="/upload" className="hero-cta">
@@ -66,6 +70,10 @@ export default function Home() {
 
       <ErrorBox message={error} />
       {!items && !error && <Loading />}
+      <PendingUploads />
+
+      {/* 처음 쓰는 사람: 완료된 기록이 2개가 될 때까지 '이렇게 시작해요' 안내 */}
+      {items && doneCount < 2 && <FirstSteps doneCount={doneCount} />}
 
       {tasks.length > 0 && (
         <Link to="/assignments" className="card row-card task-cta">
@@ -82,7 +90,24 @@ export default function Home() {
 
       {latest && <ChangeSummary latest={latest} />}
 
-      {items && items.filter((a) => a.status === 'done').length >= 2 && (
+      <Link to="/workload" className="card row-card">
+        <span className="row-text">
+          <strong>투구 수</strong>
+          <span className="muted small">최근 4주 동안 하루에 몇 개 던졌는지, 마지막으로 던진 날을 모아 봐요</span>
+        </span>
+        <ChevronRight />
+      </Link>
+
+      <Link to="/ai" className="card row-card">
+        <span className="ai-badge" aria-hidden="true">AI</span>
+        <span className="row-text">
+          <strong>AI 코치 도우미</strong>
+          <span className="muted small">정답 대신 살펴볼 방향, 반복될 때 부담이 갈 수 있는 부위를 알려 줘요</span>
+        </span>
+        <ChevronRight />
+      </Link>
+
+      {doneCount >= 2 && (
         <Link to="/trends" className="card row-card">
           <span className="row-text">
             <strong>지표 흐름 보기</strong>
@@ -95,9 +120,7 @@ export default function Home() {
       {items && (
         <section className="section">
           <h2>최근 분석</h2>
-          {items.length === 0 && (
-            <p className="card empty">아직 기록이 없어요. 첫 투구·타격 영상을 올려 보세요.</p>
-          )}
+          {items.length === 0 && <p className="card empty">아직 기록이 없어요. 위 안내대로 첫 영상을 올려 보세요.</p>}
           {items.length > 0 && <RecordList items={items} />}
         </section>
       )}

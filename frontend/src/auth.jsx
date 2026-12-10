@@ -21,11 +21,19 @@ export function AuthProvider({ children }) {
     async login(username, password) {
       setUser(await api.login(username, password))
     },
-    async signup(username, nickname, password) {
-      setUser(await api.signup(username, nickname, password))
+    async signup(username, nickname, password, agreePrivacy) {
+      setUser(await api.signup(username, nickname, password, agreePrivacy))
     },
     async logout() {
       await api.logout().catch(() => {})
+      setUser(null)
+    },
+    // 닉네임을 바꾼 뒤 화면 곳곳(홈 인사말 등)에 바로 보이게 해요
+    updateUser(changes) {
+      setUser((u) => (u ? { ...u, ...changes } : u))
+    },
+    // 탈퇴한 뒤: 서버가 이미 로그인을 지웠으니 화면 상태만 비워요
+    forgetUser() {
       setUser(null)
     },
   }

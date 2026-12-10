@@ -16,15 +16,23 @@
 
 | 영역 | 기능 |
 |---|---|
-| 계정 | 회원가입·로그인 (아이디 + 닉네임 + 비밀번호), 로그인 상태는 HttpOnly 쿠키로 유지 |
+| 계정 | 회원가입(개인정보 처리방침 동의)·로그인, 로그인 상태는 HttpOnly 쿠키로 유지. '내 계정'에서 닉네임·비밀번호 바꾸기, 기록 내려받기, 회원 탈퇴(영상까지 모두 삭제) |
 | 분석 | 바로 촬영 / 앨범에서 선택 → 분석 진행률 → 결과(장면·지표·피드백) → 비포·애프터 비교 |
-| 내 기록 | 메모·구종으로 검색, 투구·타격으로 걸러 보기, 지표 흐름 그래프, CSV(엑셀) 내려받기 |
+| 내 기록 | 메모·구종으로 검색, 투구·타격으로 걸러 보기, 지표 흐름 그래프, CSV(엑셀) 내려받기, 올린 뒤 메모·컨디션·촬영한 날 고치기 |
+| 처음 시작 | 기록이 2개가 될 때까지 홈에 '이렇게 시작해요' 단계 안내 |
+| 약한 인터넷 | 올리다 연결이 끊기면 영상을 휴대폰(IndexedDB)에 보관 → 연결되면 홈에서 자동으로 다시 올리기 |
+| 영상 보관 | 원본 영상은 90일 뒤 자동 정리 (장면 사진·지표·피드백은 남아요, `PITCH_NOTE_VIDEO_RETENTION_DAYS`) |
+| 투구 수 | 최근 4주 하루 투구 수 막대 그래프(촬영한 날 기준), 최근 7일·그 전 주당 평균·마지막 투구일. 영상 없는 날도 직접 적기 (정답 숫자는 말하지 않아요). AI 도우미도 참고해요 |
+| AI 코치 도우미 | 내 PC 의 Ollama 로 돌아가는 RAG 챗봇. 정답 대신 살펴볼 방향, 같은 패턴이 반복되면 부담이 갈 수 있는 부위를 알려 줘요 |
 | 개인 정보 | 내 기록은 나만 봐요. 영상·장면 이미지도 권한을 확인한 뒤에만 보내요 |
 | 팀 | 팀 만들기(아카데미/동호회), 6자리 초대 코드로 참여, 초대 코드 공유·복사·새로 바꾸기 |
 | 역할 | 팀장(관리), 코치(댓글·글에 '코치' 표시), 팀원 |
-| 게시글 | 내 분석 기록을 골라 공유하거나 글만 쓰기, 좋아요, 댓글 |
+| 게시글 | 내 분석 기록을 골라 공유하거나 글만 쓰기, 좋아요, 댓글. 컨디션(통증 등)·메모는 '같이 보여 주기'를 골랐을 때만 팀원에게 보여요 |
+| 코치 과제 | 팀장·코치가 과제를 내고, 선수는 '했어요' 또는 '영상으로 제출'(팀에 글로 공유) |
 | 장면 댓글 | 댓글에 "발 착지", "릴리스" 같은 장면을 붙이면, 누르는 순간 그 장면으로 이동 |
-| 관리 | 팀장: 코치 지정, 내보내기, 글·댓글 삭제, 팀 삭제 / 팀원: 팀 나가기 |
+| 관리 | 팀장: 코치 지정, 팀장 넘기기, 내보내기, 글·댓글 삭제, 팀 삭제 / 팀원: 팀 나가기 |
+| 신고·차단 | 글·댓글 신고 → 팀장이 처리 (신고한 사람은 익명). 차단하면 그 사람의 글·댓글·알림이 나에게만 안 보여요 |
+| 팀 한눈에 보기 | 팀장·코치용: 팀원별 최근 공유 영상·살펴볼 점·통증 기록(공유한 경우만)·과제 현황 (팀에 공유한 것만). 한 선수의 공유 영상 두 개 나란히 비교 |
 | 기기 | 휴대폰·태블릿에서만 열려요. PC로 열면 QR 코드 안내 화면이 나와요 |
 | 앱 설치 | 홈 화면에 추가하면 앱처럼 열려요 (PWA, https 배포 필요) |
 | 태블릿 | 화면이 넓으면 2열 목록, 가로 모드에서는 영상 왼쪽·지표 오른쪽 |
@@ -38,6 +46,7 @@ pitch-note/
 │   │   ├── main.py          서버 시작점 (라우터 연결)
 │   │   ├── routers/
 │   │   │   ├── auth.py      회원가입 · 로그인
+│   │   │   ├── account.py   내 계정 (닉네임·비밀번호 바꾸기, 탈퇴)
 │   │   │   ├── analyses.py  내 투구 분석 (업로드 · 결과 · 비교 · 삭제)
 │   │   │   ├── community.py 팀 · 게시글 · 댓글 · 좋아요
 │   │   │   └── media.py     영상 · 장면 이미지 (권한 확인 후 전달)
@@ -72,6 +81,39 @@ pitch-note/
 - 테스트할 **휴대폰이나 태블릿** (PC와 같은 와이파이)
 
 ## 4. 실행하기
+
+### 명령 한 줄로 켜기 (추천)
+
+VS Code 터미널(맨 위 폴더 `C:\SWS\pitch-note`)에서:
+
+```powershell
+npm run dev:api
+```
+
+- 백엔드(8000)와 화면(5173)이 같이 켜지고, 한 터미널에 `[api]`·`[web]` 이름표를 붙여 보여 줘요.
+- **`Ctrl+C` 한 번**이면 둘 다 꺼져요. 한쪽이 오류로 꺼지면 다른 쪽도 같이 꺼요.
+- 이미 다른 터미널에서 켜 둔 서버가 있으면 "포트가 이미 쓰이고 있어요" 라고 알려 주고 멈춰요.
+- 파이썬은 프로젝트 옆 가상환경 `C:\SWS\penv` 를 자동으로 써요 (다른 곳이면 환경 변수 `PITCH_NOTE_PYTHON` 에 경로를 넣어요).
+- 실행 도우미는 `tools/dev.mjs` (새 패키지 없이 Node 기본 기능만 써요). `npm run dev` 도 같은 일을 해요.
+
+### VS Code 에서 한 번에 켜기 (단축키)
+
+`C:\SWS\pitch-note` 폴더를 VS Code 로 열고 **`Ctrl+Shift+B`** 를 누르면 서버(8000)와 화면(5173)이 같이 켜져요.
+터미널 패널에 두 창이 나란히 떠요. 끌 때는 터미널 오른쪽 위 휴지통 아이콘(또는 각 창에서 `Ctrl+C`).
+
+| 하고 싶은 것 | 방법 | 설정 파일 |
+|---|---|---|
+| 서버 + 화면 한 번에 켜기 | `Ctrl+Shift+B` (또는 `Ctrl+Shift+P` → "Tasks: Run Build Task") | `.vscode/tasks.json` |
+| 서버를 중단점 걸고 디버그 + 화면 | 왼쪽 '실행 및 디버그' → **야구 노트: 디버그로 전부 켜기** → `F5` | `.vscode/launch.json` |
+| 백엔드 테스트 | `Ctrl+Shift+P` → "Tasks: Run Test Task" → 백엔드 테스트 (pytest) | `.vscode/tasks.json` |
+| 화면 검사·빌드 | `Ctrl+Shift+P` → "Tasks: Run Task" → 화면 검사·빌드 (lint + build) | `.vscode/tasks.json` |
+
+- 가상환경은 프로젝트 옆의 `C:\SWS\penv` 를 써요 (`.vscode/settings.json`). 다른 곳에 만들었다면 그 파일의 경로를 고쳐요.
+- 이미 터미널에서 직접 켜 둔 서버가 있으면 먼저 꺼 주세요. 안 그러면 "Found another Vite dev process" 나 포트 사용 중 오류가 나요.
+- 디버그 모드는 코드를 고쳐도 자동으로 다시 켜지지 않아요 (중단점을 위해 `--reload` 를 빼서). 평소엔 `Ctrl+Shift+B` 를 쓰세요.
+- AI 코치 도우미를 쓰려면 Ollama 는 따로 켜 두세요 (윈도우 트레이의 Ollama 앱).
+
+### 터미널 2개로 직접 켜기
 
 터미널을 2개 열어서 하나는 서버, 하나는 화면을 띄워요.
 
@@ -128,15 +170,14 @@ npm run dev
 
 데모 팀 초대 코드: **`DEMO24`** — 새 계정을 만들어 이 코드로 참여해 볼 수도 있어요.
 
-### DB 표에 칸이 새로 생겼다면 (models.py 변경)
+### DB 표 모양이 바뀌었다면 (models.py 변경 → Alembic 마이그레이션)
 
-서버가 켜질 때 `backend/data/pitch_note.db` 에 빠진 칸을 **자동으로 추가**해요 (`app/db.py`).
-기존 기록은 그대로 남고, 새 칸에는 `models.py` 에 적은 기본값이 들어가요. 서버 로그에
-`DB 에 빠진 칸을 추가했어요: analysis.chosen_arm_style` 처럼 무엇을 추가했는지 남아요.
-
-자동으로 못 하는 경우도 있어요. 이럴 땐 `backend/data` 를 지우고 다시 만들어 주세요 (데모는 `python scripts/seed_demo.py`).
-- 기본값이 없는 필수 칸을 추가했을 때 → 서버가 켜지면서 어떤 칸인지 알려 줘요
-- 칸 이름을 바꾸거나 지우거나, 칸의 종류를 바꿨을 때
+서버가 켜질 때 `backend/migrations/versions/` 의 마이그레이션을 **자동으로 적용**해요 (`app/db.py` 의 `init_db`).
+기존 기록은 그대로 남아요. `backend/data` 를 지우지 않아도 돼요.
+- Alembic 을 들이기 전에 만든 DB 는 처음 켤 때 빠진 표·칸을 채우고 "최신"으로 표시해요.
+- models.py 를 바꿀 때는 마이그레이션 파일도 같이 만들어요: backend 폴더에서 `alembic revision --autogenerate -m "add something"`
+  → 자세한 방법과 주의점은 [`backend/migrations/README.md`](backend/migrations/README.md).
+- Alembic 은 새 패키지예요. 처음 한 번 `pip install -r requirements.txt` 를 다시 해 주세요.
 
 **데이터 점검·백업**: `python scripts/check_data.py` 로 파일이 없어진 기록·주인 없는 파일을 찾아요.
 `--backup` 을 붙이면 `backend/backups/날짜_시각/` 에 DB·영상·사진을 복사해요 (서버가 켜져 있어도 돼요).
@@ -165,6 +206,25 @@ Copy-Item .env.example .env      # 그다음 .env 를 열어 값을 고쳐요
 - `.env` 는 `.gitignore` 에 들어 있어 GitHub 에 올라가지 않아요. 비밀값은 `.env.example` 이 아니라 `.env` 에만 적어요.
 - 서버 회사 설정 화면에서 넣은 환경 변수가 `.env` 보다 먼저 적용돼요.
 - 지금 설정은 `http://localhost:8000/api/health` 에서 `deploy` 값으로 확인할 수 있어요.
+
+### AI 코치 도우미 (Ollama)
+
+수업 13~16강의 RAG 챗봇을 앱에 맞춘 기능이에요. 결과 화면·팀 게시글 아래 "AI 코치 도우미에게 물어보기", 홈의 "AI 코치 도우미".
+
+```powershell
+# 처음 한 번: Ollama 설치(https://ollama.com) 후 모델 두 개 내려받기
+ollama pull exaone3.5:7.8b     # 답을 쓰는 모델 (한국어)
+ollama pull bge-m3             # 문장을 숫자로 바꾸는 모델 (임베딩)
+```
+
+- Ollama 가 켜져 있으면 서버가 알아서 써요 (`http://localhost:11434`). 모델은 `.env` 의 `PITCH_NOTE_OLLAMA_*` 로 바꿔요.
+- 흐름: 질문 → `backend/knowledge/*.md` 에서 비슷한 조각 3개 찾기(임베딩·코사인 유사도) → 기록 요약과 함께 AI 에게 → 답
+- 처음 질문은 문서 임베딩(약 30초)과 모델 불러오기 때문에 1분쯤 걸려요. 그다음은 10~20초.
+  임베딩은 `backend/data/ai/` 에 캐시해서, 문서를 고치면 바뀐 조각만 다시 해요.
+- 약속: 정답 폼·운동 처방·진단·평가 말은 하지 않아요. 통증 이야기가 나오면 코드가 안전 안내를 꼭 붙여요.
+- 대화는 저장하지 않아요. 팀원이 공유된 기록을 물을 때는 그 선수의 다른 기록 정보를 AI 에게 넘기지 않아요.
+- 작은 모델(7~8B)이라 가끔 문서와 다르게 말할 수 있어요. 그래서 '근거로 쓴 앱 자료'를 답 아래에 같이 보여 줘요.
+- `exaone3.5` 는 비상업 연구용 라이선스예요. 유료 서비스로 열 때는 `qwen2.5:7b-instruct-q4_K_M` 등으로 바꾸거나 라이선스를 확인하세요.
 
 ### 서버 하나로 실행하고 싶다면
 
@@ -228,14 +288,31 @@ pytest
 실제 영상과 모델 없이도 돌아가요 (가짜 투구 동작 사용). 확인하는 것:
 
 - 분석: 핵심 순간 찾기, 지표 계산, 피드백 문장
-- 계정: 회원가입·로그인·로그아웃, 입력 검사
+- 계정: 회원가입(동의 필수)·로그인·로그아웃, 입력 검사, 닉네임·비밀번호 바꾸기(다른 기기 로그아웃), 탈퇴 시 내 것만 모두 지우기 (`test_account.py`)
 - 개인 정보: 다른 사람의 기록·영상·장면 이미지에 접근 못 함
 - 커뮤니티: 팀 만들기·초대 코드 참여, 영상 공유, 장면 댓글, 좋아요, 팀 밖 사람 차단,
   역할 지정, 팀장 삭제 권한, 초대 코드 바꾸기, 팀 나가기, 팀 삭제
 - DB 규칙: 없는 팀에 글쓰기·정해지지 않은 값 막기 (`test_db_rules.py`), 설정 파일 읽기 (`test_config.py`)
+- 마이그레이션: 마이그레이션을 다 적용한 모양 = models.py 모양, 예전 DB 자동 맞추기 (`test_migrations.py`)
+- 신고·차단: 팀장만 신고를 보고 처리, 신고한 사람 익명, 차단은 나에게만 숨기기 (`test_safety.py`)
+- 투구 수: 직접 적은 수 > 영상 > 모름, 요약 숫자, 내 것만 (`test_workload.py`)
+- 팀 한눈에 보기: 팀장·코치만, 이 팀에 공유한 기록만 (`test_overview.py`), 메모·컨디션 고치기 (`test_edit_analysis.py`)
 - 내 기록 검색·CSV 내려받기, 남의 기록은 안 나오는지 (`test_search_export.py`)
 
 화면 코드는 `cd frontend` → `npm run lint` (ESLint) 와 `npm run build` 로 확인해요.
+
+### 자동 검사 (GitHub Actions)
+
+PR 을 열거나 `main` 에 합칠 때마다 GitHub 서버가 위 확인을 대신 돌려요 (`.github/workflows/ci.yml`).
+
+| 검사 이름 | 하는 일 |
+|---|---|
+| 백엔드 테스트 (pytest) | 리눅스 + 파이썬 3.14 에서 `pip install -r requirements.txt` → `pytest` |
+| 화면 검사·빌드 (lint + build) | Node 24 에서 `npm ci` → `npm run lint` → `npm run build` |
+
+- 결과는 PR 화면 아래(초록 체크 / 빨간 X)와 저장소의 **Actions** 탭에서 봐요. 실패하면 그 줄을 눌러 어느 단계에서 왜 실패했는지 볼 수 있어요.
+- 브랜치 보호(Settings → Branches)에서 **Require status checks to pass** 를 켜고 위 두 검사 이름을 고르면, 검사에 실패한 PR 은 합칠 수 없어요.
+- 모델 파일·Ollama·실제 영상 없이 돌아가요. 새 패키지를 추가하면 `requirements.txt`·`package-lock.json` 에 꼭 들어가 있어야 CI 도 설치할 수 있어요.
 
 DB 표가 어떻게 이어져 있는지는 [docs/ERD.md](docs/ERD.md) 그림을 보세요.
 
@@ -310,8 +387,13 @@ MediaPipe 는 **배트와 공을 찾지 못해서**, 컨택은 '두 손이 가�
 - 팀에 공유한 영상은 그 팀원만 볼 수 있고, 공유한 사람의 **다른 기록은 보이지 않아요**.
 - 팀을 나가거나 내보내지면 그 사람이 팀에 올린 글도 함께 지워져요.
 - 분석 기록을 삭제하면 팀 게시글에서도 영상이 사라지고 글만 남아요.
-- 아카데미에는 미성년 회원이 있을 수 있어요. 실제 서비스로 열기 전에 개인정보 처리방침,
-  만 14세 미만 보호자 동의 절차, 신고 기능을 꼭 추가해 주세요.
+- 공유한 영상의 **컨디션(투구 수·피로·통증)과 메모** 는 공유할 때 '컨디션·메모도 같이 보여 주기'를 고른 경우에만 팀원·코치·AI 에게 보여요.
+- 같은 팀 안에서는 **같은 닉네임을 쓸 수 없어요** (코치 이름 흉내 막기).
+- 원본 영상은 **90일 뒤 자동으로 지워요**. 탈퇴하면 신고 기록에 복사된 내 글 내용도 지워요.
+- 팀장은 다른 팀원에게 **팀장을 넘길** 수 있어요 (나는 코치가 돼요). 팀원이 있는 팀의 팀장은 넘긴 다음에 탈퇴할 수 있어요.
+- 개인정보 처리방침은 앱의 `/privacy` 화면에 **초안**이 있어요. 실제 서비스로 열기 전에 운영자 연락처를 채우고 전문가 검토를 받아 주세요.
+  아카데미에는 미성년 회원이 있을 수 있어서, 만 14세 미만 보호자 동의 절차를 꼭 추가해 주세요.
+  지금은 팀장의 글을 신고해도 그 팀장에게 가요 — 실서비스 전에 운영자 신고 창구가 필요해요.
 
 ## 9. API 목록
 
@@ -319,33 +401,51 @@ MediaPipe 는 **배트와 공을 찾지 못해서**, 컨택은 '두 손이 가�
 |---|---|---|
 | POST | `/api/auth/signup` · `/login` · `/logout` | 회원가입 · 로그인 · 로그아웃 |
 | GET | `/api/auth/me` | 지금 로그인한 사람 |
-| POST | `/api/analyses` | 영상 업로드 (form: `video`, `hand` R/L, `pitch_type`, `memo`) → 분석 시작 |
+| GET | `/api/account` | 내 계정 정보 + 탈퇴 때 지워질 개수, 팀장을 넘겨야 하는 팀 |
+| PATCH | `/api/account/nickname` | 닉네임 바꾸기 |
+| POST | `/api/account/password` | 비밀번호 바꾸기 (지금 비밀번호 확인, 다른 기기 로그아웃) |
+| POST | `/api/account/delete` | 회원 탈퇴 (비밀번호 확인, 기록·영상·글 모두 삭제, 되돌릴 수 없음) |
+| POST | `/api/analyses` | 영상 업로드 (form: `video`, `hand` R/L, `pitch_type`, `memo`, `recorded_on` 촬영한 날) → 분석 시작 |
 | GET | `/api/analyses` | 내 기록 목록 (`?status=done`, `?kind=pitch`·`bat`, `?q=검색어` 메모·구종에서 찾기) |
 | GET | `/api/analyses/export.csv` | 내 완료 기록을 CSV 로 내려받기 (`?kind=pitch`·`bat`, 엑셀에서 한글이 안 깨지게 BOM 포함) |
-| GET / DELETE | `/api/analyses/{id}` | 내 기록 하나 보기 / 삭제 |
+| GET / PATCH / DELETE | `/api/analyses/{id}` | 내 기록 하나 보기 / 메모·컨디션 고치기(`memo`, `pitch_count`, `fatigue`, `pain`, `recorded_on`) / 삭제 |
+| GET | `/api/workload` | 최근 28일 하루 투구 수 + 요약 (내 것만) |
+| PUT / DELETE | `/api/workload/{YYYY-MM-DD}` | 그날 던진 공 적기(`pitches`, 0 = 쉰 날) / 지우기 |
 | GET | `/api/compare?before=1&after=2` | 내 기록 두 개 비교 |
 | GET / POST | `/api/groups` | 내 팀 목록 / 팀 만들기 |
 | POST | `/api/groups/join` | 초대 코드로 참여 |
 | GET / DELETE | `/api/groups/{id}` | 팀 정보·팀원 / 팀 삭제(팀장) |
 | POST | `/api/groups/{id}/invite-code` | 초대 코드 새로 바꾸기(팀장) |
 | PATCH / DELETE | `/api/groups/{id}/members/{user_id}` | 역할 바꾸기(팀장) / 내보내기·나가기 |
-| GET / POST | `/api/groups/{id}/posts` | 팀 피드 (`?before_id=` 로 이전 글) / 글쓰기 |
+| POST | `/api/groups/{id}/owner` | 팀장 넘기기 (팀장, `{"user_id": 3}`) |
+| GET / POST | `/api/groups/{id}/posts` | 팀 피드 (`?before_id=` 로 이전 글) / 글쓰기 (`share_condition` 컨디션도 보여 주기, 기본 false) |
 | GET / DELETE | `/api/posts/{id}` | 게시글 + 댓글 / 삭제 |
 | POST | `/api/posts/{id}/like` | 좋아요 누르기·취소 |
 | POST | `/api/posts/{id}/comments` | 댓글 (`moment` 로 장면 지정 가능) |
 | DELETE | `/api/comments/{id}` | 댓글 삭제 |
+| POST | `/api/posts/{id}/report` · `/api/comments/{id}/report` | 신고 (`reason`: spam·abuse·privacy·other, `detail`) |
+| GET | `/api/groups/{id}/reports` | 신고 목록 (팀장, `?status=open`·`done`, 신고한 사람은 안 나와요) |
+| POST | `/api/reports/{id}/resolve` | 신고 처리 (팀장, `action`: dismiss 문제없음 / remove 내용 삭제) |
+| GET / POST | `/api/blocks` | 내가 차단한 사람 / 차단하기 (`user_id`, 같은 팀 사람만) |
+| DELETE | `/api/blocks/{user_id}` | 차단 풀기 |
+| GET | `/api/groups/{id}/overview` | 팀 한눈에 보기 (팀장·코치, 이 팀에 공유한 기록·과제만) |
+| GET | `/api/groups/{id}/members/{user_id}/shared` | 한 선수가 이 팀에 공유한 영상 목록 (팀장·코치 또는 본인) |
+| GET | `/api/groups/{id}/compare?before=글&after=글` | 공유 글 두 개의 영상 비교 (같은 선수·같은 종류, 팀장·코치 또는 본인) |
 | GET | `/media/frames/{name}` · `/media/videos/{name}` | 장면 이미지 · 영상 (권한 확인) |
 | GET / POST | `/api/groups/{id}/assignments` | 팀 과제 보기(코치: 전체 현황, 팀원: 내 것) / 과제 내기(팀장·코치) |
 | DELETE | `/api/groups/{id}/assignments/{batch}` | 한 번에 낸 과제 지우기 (팀장·코치) |
 | GET | `/api/assignments/mine` | 내가 받은 과제 (모든 팀) |
 | POST | `/api/assignments/{id}/done` · `/undo` | 했어요 표시 / 되돌리기 (받은 사람만) |
+| POST | `/api/assignments/{id}/submit` | 영상으로 제출 (`analysis_id`, `note`, `share_condition`) → 팀에 글로 공유 + 했어요 |
 | GET / POST | `/api/notifications` · `/api/notifications/read` | 새 댓글·새 과제 알림 / 모두 읽음 |
+| GET | `/api/ai/status` | AI(Ollama)가 준비됐는지, 모델 이름 |
+| POST | `/api/ai/chat` | AI 에게 묻기 (`question`, `analysis_id` 선택, `history` 최근 대화) → 답·근거·안전 안내·먼저 볼 점 |
 
 ## 10. 다음 단계 아이디어
 
-- **신고·차단 기능**, 개인정보 처리방침, 미성년자 보호자 동의 (실서비스 전에 필수)
+- 미성년자 보호자 동의, 개인정보 처리방침 초안 완성, 운영자 신고 창구 (실서비스 전에 필수)
 - 새 댓글 알림 (웹 푸시)
 - 지표 변화 그래프 (날짜별 추이), 같은 날 여러 구 "일관성 점수"
-- 코치 전용: 팀원별 기록 모아 보기 (선수가 허락한 경우만)
+- 코치가 팀원의 투구 수도 볼 수 있게 (선수가 허락한 경우만 — 지금은 공유한 영상·과제만)
 - 영상 자르기, 프레임 단위 넘겨 보기
 - 앱스토어 출시가 필요하면 Capacitor 로 이 웹앱을 감싸서 iOS·안드로이드 앱으로 만들 수 있어요

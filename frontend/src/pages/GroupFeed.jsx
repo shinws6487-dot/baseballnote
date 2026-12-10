@@ -58,6 +58,26 @@ export default function GroupFeed() {
         </span>
       </Link>
 
+      {group?.open_reports > 0 && (
+        <Link to={`/community/${id}/reports`} className="card row-card report-cta">
+          <span className="row-text">
+            <strong>처리할 신고 {group.open_reports}건</strong>
+            <span className="muted small">팀원이 신고한 글·댓글을 확인하고 처리해 주세요</span>
+          </span>
+          <ChevronRight />
+        </Link>
+      )}
+
+      {group && group.my_role !== 'member' && (
+        <Link to={`/community/${id}/overview`} className="card row-card">
+          <span className="row-text">
+            <strong>팀 한눈에 보기</strong>
+            <span className="muted small">팀원별 최근 공유 영상, 살펴볼 점, 과제 현황을 모아 봐요</span>
+          </span>
+          <ChevronRight />
+        </Link>
+      )}
+
       {group && (
         <Link to={`/community/${id}/assignments`} className="card row-card">
           <span className="row-text">

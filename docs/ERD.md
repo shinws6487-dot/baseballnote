@@ -23,6 +23,13 @@ erDiagram
     USER ||--o{ POSTLIKE : "누름"
     GROUP ||--o{ ASSIGNMENT : "팀 과제"
     USER ||--o{ ASSIGNMENT : "낸 사람(author_id)·받은 사람(assignee_id)"
+    POST |o--o{ ASSIGNMENT : "영상으로 제출한 글 (지워지면 NULL)"
+    GROUP ||--o{ REPORT : "팀에 들어온 신고"
+    POST |o--o{ REPORT : "신고된 글 (지워지면 NULL)"
+    COMMENT |o--o{ REPORT : "신고된 댓글 (지워지면 NULL)"
+    USER |o--o{ REPORT : "신고한 사람·신고된 사람 (탈퇴하면 NULL)"
+    USER ||--o{ BLOCK : "차단한 사람(blocker)·차단된 사람(blocked)"
+    USER ||--o{ PITCHDAY : "하루 투구 수"
 
     USER {
         int id PK
@@ -30,6 +37,7 @@ erDiagram
         string nickname
         string password_hash "scrypt 해시 (비밀번호 원문은 저장 안 함)"
         datetime notifications_seen_at
+        datetime privacy_agreed_at "개인정보 처리방침 동의 시각"
     }
     AUTHSESSION {
         string token PK "HttpOnly 쿠키 값"
@@ -46,6 +54,8 @@ erDiagram
         int pitch_count
         string fatigue
         bool pain
+        date recorded_on "촬영한 날 (누적 투구 수, 비면 올린 날)"
+        datetime video_deleted_at "90일 지나 원본 영상을 정리한 시각"
         string status "CHECK queued·processing·done·failed"
         int progress "CHECK 0~100"
         string metrics_json "지표 4개"
@@ -73,6 +83,7 @@ erDiagram
         int author_id FK
         int analysis_id FK "공유한 영상 (없을 수 있음)"
         string body
+        bool share_condition "컨디션도 팀원에게 보여 줄지 (기본 0)"
     }
     COMMENT {
         int id PK
@@ -95,6 +106,31 @@ erDiagram
         string title
         date due_date
         datetime done_at
+        int post_id FK "영상으로 제출한 글"
+    }
+    REPORT {
+        int id PK
+        int group_id FK
+        string target_kind "CHECK post·comment"
+        int post_id FK "지워지면 NULL"
+        int comment_id FK "지워지면 NULL"
+        int target_user_id FK "글쓴이 (탈퇴하면 NULL)"
+        int reporter_id FK "신고한 사람 (팀장에게도 안 보여요)"
+        string reason "CHECK spam·abuse·privacy·other"
+        string excerpt "신고할 때의 내용 앞부분"
+        string status "CHECK open·dismissed·removed"
+    }
+    BLOCK {
+        int id PK
+        int blocker_id FK "UNIQUE(blocker_id, blocked_id)"
+        int blocked_id FK
+    }
+    PITCHDAY {
+        int id PK
+        int user_id FK "UNIQUE(user_id, day)"
+        date day "한국 날짜"
+        int pitches "CHECK 0~500 (0 = 쉰 날)"
+        string note
     }
 ```
 
@@ -107,6 +143,9 @@ erDiagram
 | 팀 → 게시글 → 댓글 | 1:N, 1:N | 게시글을 지우면 댓글·좋아요도 같이 지워요 |
 | 분석 기록 → 게시글 | 1:N (선택) | 같은 영상을 여러 팀에 공유할 수 있어요. 영상을 지우면 게시글은 남고 연결만 끊겨요 |
 | 팀 → 과제 | 1:N | 팀원 한 명당 한 줄. 한 번에 낸 과제는 `batch` 가 같아요 |
+| 글·댓글 → 신고 | 1:N (선택) | 내용이 지워져도 신고 기록(처리 내역)은 남고 연결만 NULL 이 돼요. 팀을 지우면 신고도 지워요 |
+| 회원 ↔ 회원 (차단) | N:N | 가운데 `Block` 표. 한쪽 방향이에요 (내가 차단해도 상대 화면은 그대로) |
+| 회원 → 하루 투구 수 | 1:N | 하루에 한 줄 (`UNIQUE(user_id, day)`). 없는 날은 영상의 '몇 번째 공'으로 짐작 |
 
 ## 왜 이렇게 나눴나요 (한 표에 다 넣지 않은 이유)
 
@@ -119,6 +158,6 @@ erDiagram
 | 규칙 | 어디에 | 막는 것 |
 | --- | --- | --- |
 | PRIMARY KEY | 모든 표의 `id` (`AuthSession` 은 `token`) | 같은 번호 두 번 |
-| UNIQUE | `User.username`, `Group.invite_code`, `Membership(group_id, user_id)`, `PostLike(post_id, user_id)` | 같은 아이디, 같은 팀에 두 번 가입, 좋아요 두 번 |
+| UNIQUE | `User.username`, `Group.invite_code`, `Membership(group_id, user_id)`, `PostLike(post_id, user_id)`, `Block(blocker_id, blocked_id)`, `PitchDay(user_id, day)` | 같은 아이디, 같은 팀에 두 번 가입, 좋아요 두 번, 같은 날 투구 수 두 줄 |
 | FOREIGN KEY | `*_id` 칸들 | 없는 팀에 글쓰기, 지운 글에 댓글 남기기. SQLite 는 `PRAGMA foreign_keys=ON` 을 켜야 검사해요 (`db.py`) |
-| CHECK | `Analysis.kind·hand·status·progress`, `Group.kind`, `Membership.role` | 정해진 값이 아닌 것. **표를 처음 만들 때만 붙어요** (이미 있는 DB 에는 안 붙음) |
+| CHECK | `Analysis.kind·hand·status·progress`, `Group.kind`, `Membership.role`, `Report.target_kind·reason·status`, `PitchDay.pitches` | 정해진 값이 아닌 것. 새 표는 마이그레이션이 붙여 줘요. 이미 있는 표에 새로 붙이려면 마이그레이션 파일에 직접 써야 해요 (`backend/migrations/README.md`) |

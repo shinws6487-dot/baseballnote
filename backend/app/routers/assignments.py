@@ -3,6 +3,8 @@
 누가 무엇을 볼 수 있나요? (access.py 규칙)
 - 과제 내기·삭제, 팀 전체 과제 현황: 그 팀의 팀장·코치만
 - 내가 받은 과제: 나만 보고, 나만 '했어요'를 누를 수 있어요
+- 영상으로 제출: 내 분석 기록을 골라 제출하면 그 팀에 게시글로 공유되고 '했어요'가 돼요.
+  (코치는 팀에 공유된 글로 영상을 봐요 → '공유한 기록만 그 팀원이 본다'는 규칙 그대로)
 - 팀에서 나가면 그 팀의 과제는 더 이상 안 보여요
 
 무엇을 연습할지는 코치가 정해요. 앱이 '정답 폼'이나 훈련을 추천하지는 않아요.
@@ -19,7 +21,7 @@ from sqlmodel import Session, select
 
 from ..access import is_staff, membership, my_group_ids, require_member, require_staff
 from ..db import get_session
-from ..models import Assignment, Group, Membership, User, now_utc
+from ..models import Analysis, Assignment, Group, Membership, Post, User, now_utc
 from ..security import current_user
 from ..serializers import iso, user_out
 
@@ -37,6 +39,12 @@ class DoneIn(BaseModel):
     note: str = ""
 
 
+class SubmitIn(BaseModel):
+    analysis_id: int
+    note: str = ""
+    share_condition: bool = False     # 영상의 컨디션(투구 수·피로·통증)도 같이 보여 줄지
+
+
 def _item(db: Session, a: Assignment) -> dict:
     """선수 한 명 몫의 과제."""
     return {
@@ -44,6 +52,7 @@ def _item(db: Session, a: Assignment) -> dict:
         "user": user_out(db.get(User, a.assignee_id)),
         "done_at": iso(a.done_at) if a.done_at else None,
         "done_note": a.done_note,
+        "post_id": a.post_id,            # 영상으로 제출했으면 그 게시글
     }
 
 
@@ -136,6 +145,7 @@ def my_assignments(user: User = Depends(current_user), db: Session = Depends(get
             "author": user_out(db.get(User, a.author_id)),
             "done_at": iso(a.done_at) if a.done_at else None,
             "done_note": a.done_note,
+            "post_id": a.post_id,
         })
     far = "9999-12-31"
     items.sort(key=lambda x: (x["done_at"] is not None, x["due_date"] or far, x["created_at"]))
@@ -160,17 +170,45 @@ def mark_done(assignment_id: int, body: DoneIn, user: User = Depends(current_use
     a.done_note = body.note.strip()
     db.add(a)
     db.commit()
-    return {"id": a.id, "done_at": iso(a.done_at), "done_note": a.done_note}
+    return {"id": a.id, "done_at": iso(a.done_at), "done_note": a.done_note, "post_id": a.post_id}
+
+
+@router.post("/assignments/{assignment_id}/submit", status_code=201)
+def submit_video(assignment_id: int, body: SubmitIn, user: User = Depends(current_user),
+                 db: Session = Depends(get_session)):
+    """과제를 영상으로 제출해요: 내 분석 기록을 그 팀에 글로 공유하고, 과제를 '했어요'로 바꿔요."""
+    a = _my_assignment(db, assignment_id, user)
+    note = body.note.strip()
+    if len(note) > 200:
+        raise HTTPException(400, "한마디는 200자 이내로 써 주세요.")
+    rec = db.get(Analysis, body.analysis_id)
+    if rec is None or rec.user_id != user.id:          # 내 기록만 제출할 수 있어요
+        raise HTTPException(404, "제출할 분석 기록을 찾을 수 없어요.")
+    if rec.status != "done":
+        raise HTTPException(400, "분석이 끝난 다음에 제출할 수 있어요. 결과 화면에서 다시 눌러 주세요.")
+    text = f"[과제] {a.title}" + (f"\n{note}" if note else "")
+    post = Post(group_id=a.group_id, author_id=user.id, analysis_id=rec.id, body=text,
+                share_condition=body.share_condition)
+    db.add(post)
+    db.flush()                                          # 글 번호(post.id)를 먼저 받아요
+    a.post_id = post.id
+    a.done_at = now_utc()
+    a.done_note = note
+    db.add(a)
+    db.commit()
+    return {"id": a.id, "done_at": iso(a.done_at), "done_note": a.done_note, "post_id": post.id}
 
 
 @router.post("/assignments/{assignment_id}/undo")
 def undo_done(assignment_id: int, user: User = Depends(current_user), db: Session = Depends(get_session)):
+    """'아직 안 했어요'로 되돌려요. 영상으로 제출한 글은 팀에 그대로 남아요 (지우려면 글을 지워요)."""
     a = _my_assignment(db, assignment_id, user)
     a.done_at = None
     a.done_note = ""
+    a.post_id = None
     db.add(a)
     db.commit()
-    return {"id": a.id, "done_at": None, "done_note": ""}
+    return {"id": a.id, "done_at": None, "done_note": "", "post_id": None}
 
 
 @router.delete("/groups/{group_id}/assignments/{batch}", status_code=204)

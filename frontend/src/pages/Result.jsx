@@ -2,6 +2,9 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { deleteAnalysis, getAnalysis } from '../api.js'
 import { AnalysisViewer, MetricGrid } from '../components/AnalysisViewer.jsx'
+import AiCoach from '../components/AiCoach.jsx'
+import AssignmentSubmit from '../components/AssignmentSubmit.jsx'
+import RecordNote from '../components/RecordNote.jsx'
 import { Disclaimer, ErrorBox, FeedbackCard, Loading, MissingFilesNote, PageHeader, ReliabilityNote } from '../components/Common.jsx'
 import { ShareIcon } from '../components/Icons.jsx'
 import { armStyleLabel, conditionLabel, formatDate, handLabel, pitchLabel } from '../format.js'
@@ -61,6 +64,7 @@ export default function Result() {
 
       {a.files_missing && <MissingFilesNote />}
       <ReliabilityNote reliability={a.quality?.reliability} />
+      <RecordNote analysis={a} onSaved={setA} />
 
       <div className="split">
         <div className="split-main">
@@ -83,6 +87,10 @@ export default function Result() {
           ))}
         </div>
       </section>
+
+      <AssignmentSubmit analysis={a} />
+
+      <AiCoach analysisId={a.id} />
 
       <Disclaimer />
 

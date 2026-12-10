@@ -74,21 +74,21 @@ def test_signup_is_limited_per_ip_but_mistakes_do_not_count():
     for _ in range(5):
         assert c.post("/api/auth/signup", json={"username": "AB", "nickname": "x", "password": "1"}).status_code == 400
     first = signup(c)
-    dup = c.post("/api/auth/signup", json={"username": first["username"], "nickname": "다른", "password": "password123"})
+    dup = c.post("/api/auth/signup", json={"username": first["username"], "nickname": "다른", "password": "password123", "agree_privacy": True})
     assert dup.status_code == 409
     for _ in range(19):                                # 첫 가입 포함 20개까지 돼요
         signup(c)
-    r = c.post("/api/auth/signup", json={"username": "toomany01", "nickname": "많아요", "password": "password123"})
+    r = c.post("/api/auth/signup", json={"username": "toomany01", "nickname": "많아요", "password": "password123", "agree_privacy": True})
     assert r.status_code == 429 and "계정을 너무 많이" in r.json()["detail"]
 
 
 def test_cookie_is_secure_only_on_https():
     http = new_client()
-    r = http.post("/api/auth/signup", json={"username": "httpuser01", "nickname": "일반", "password": "password123"})
+    r = http.post("/api/auth/signup", json={"username": "httpuser01", "nickname": "일반", "password": "password123", "agree_privacy": True})
     assert r.status_code == 201 and "Secure" not in r.headers["set-cookie"]   # 같은 와이파이 http 주소도 돼야 해요
 
     https = TestClient(app, base_url="https://testserver")
-    r = https.post("/api/auth/signup", json={"username": "httpsuser1", "nickname": "보안", "password": "password123"})
+    r = https.post("/api/auth/signup", json={"username": "httpsuser1", "nickname": "보안", "password": "password123", "agree_privacy": True})
     assert r.status_code == 201
     assert "Secure" in r.headers["set-cookie"]
     assert https.get("/api/auth/me").status_code == 200   # https 에서는 쿠키가 그대로 오가요

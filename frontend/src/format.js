@@ -212,3 +212,9 @@ export function timeAgo(iso) {
   if (diff < 86400 * 7) return `${Math.floor(diff / 86400)}일 전`
   return formatDate(iso)
 }
+
+// 신고 이유 (서버 routers/safety.py 의 REASONS 와 같아요)
+// 이 휴대폰 기준 오늘 날짜 'YYYY-MM-DD' (스웨덴식 날짜 표기가 마침 이 모양이라 빌려 써요)
+export const todayLocal = () => new Date().toLocaleDateString('sv-SE')
+
+export const REPORT_REASONS = { spam: '도배·광고', abuse: '욕설·괴롭힘', privacy: '개인정보 노출', other: '기타' }

@@ -1,13 +1,14 @@
-"""내 투구·타격 분석: 업로드 · 목록(검색) · 결과 · 비교 · 삭제 · CSV 내려받기. (로그인한 사람의 기록만)"""
+"""내 투구·타격 분석: 업로드 · 목록(검색) · 결과 · 메모·컨디션 고치기 · 비교 · 삭제 · CSV 내려받기. (로그인한 사람의 기록만)"""
 import csv
 import io
 import uuid
-from datetime import timedelta, timezone
+from datetime import date, timedelta, timezone
 from pathlib import Path
 from typing import Optional
 
 from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, UploadFile
 from fastapi.responses import Response
+from pydantic import BaseModel
 from sqlmodel import Session, or_, select
 
 from .. import worker
@@ -19,6 +20,7 @@ from ..feedback import FATIGUE, build_comparison, condition_of, metric_info, rel
 from ..models import Analysis, Post, User
 from ..security import current_user
 from ..serializers import analysis_detail, analysis_summary
+from .workload import today_kst
 
 router = APIRouter(prefix="/api", tags=["analyses"])
 
@@ -37,6 +39,7 @@ async def create_analysis(
     fatigue: str = Form("", description="피로도 (선택): good / normal / tired"),
     pain: str = Form("0", description="통증이 있었으면 1"),
     memo: str = Form(""),
+    recorded_on: str = Form("", description="촬영한 날 YYYY-MM-DD (선택, 비우면 올린 날)"),
     user: User = Depends(current_user),
     db: Session = Depends(get_session),
 ):
@@ -56,13 +59,17 @@ async def create_analysis(
         raise HTTPException(400, f"투구폼은 자동, {', '.join(ARM_STYLES.values())} 중 하나예요.")
     count = None
     if pitch_count.strip():
-        if not pitch_count.strip().isdigit() or not 1 <= int(pitch_count) <= 300:
+        if not pitch_count.strip().isdigit():
             raise HTTPException(400, "투구 수는 1~300 사이 숫자로 적어 주세요.")
         count = int(pitch_count)
-    if fatigue and fatigue not in FATIGUE:
-        raise HTTPException(400, f"피로도는 {', '.join(FATIGUE.values())} 중 하나예요.")
-    if len(memo) > 200:
-        raise HTTPException(400, "메모는 200자 이내로 써 주세요.")
+    _check_condition(count, fatigue, memo)
+    shot_day = None
+    if recorded_on.strip():
+        try:
+            shot_day = date.fromisoformat(recorded_on.strip())
+        except ValueError:
+            raise HTTPException(400, "촬영한 날은 2026-12-01 같은 날짜로 적어 주세요.") from None
+        _check_recorded_on(shot_day)
 
     # 파일 이름은 사용자가 보낸 이름 대신 무작위 이름으로 저장해요 (보안).
     stored = f"{uuid.uuid4().hex}{ext}"
@@ -80,13 +87,41 @@ async def create_analysis(
 
     a = Analysis(user_id=user.id, video_file=stored, kind=kind, hand=hand, pitch_type=pitch_type,
                  chosen_arm_style=arm_style, pitch_count=count, fatigue=fatigue or None,
-                 pain=pain == "1", memo=memo.strip())
+                 pain=pain == "1", memo=memo.strip(), recorded_on=shot_day)
     db.add(a)
     db.commit()
     db.refresh(a)
 
     background.add_task(worker.run_analysis, a.id)
     return analysis_detail(a, db)
+
+
+def _check_condition(pitch_count: Optional[int], fatigue: Optional[str], memo: str) -> None:
+    """컨디션·메모 입력 검사 (업로드할 때와 고칠 때 같이 써요)."""
+    if pitch_count is not None and not 1 <= pitch_count <= 300:
+        raise HTTPException(400, "투구 수는 1~300 사이 숫자로 적어 주세요.")
+    if fatigue and fatigue not in FATIGUE:
+        raise HTTPException(400, f"피로도는 {', '.join(FATIGUE.values())} 중 하나예요.")
+    if len(memo) > 200:
+        raise HTTPException(400, "메모는 200자 이내로 써 주세요.")
+
+
+def _check_recorded_on(day: date) -> None:
+    """촬영한 날: 앞으로의 날짜는 안 되고, 1년 안이어야 해요. (한국 날짜 기준)"""
+    today = today_kst()
+    if day > today:
+        raise HTTPException(400, "촬영한 날은 오늘이나 그 전으로 골라 주세요.")
+    if day < today - timedelta(days=365):
+        raise HTTPException(400, "촬영한 날은 1년 안의 날짜만 고를 수 있어요.")
+
+
+class AnalysisEdit(BaseModel):
+    """고칠 칸만 보내요. pitch_count·fatigue·recorded_on 에 null 을 보내면 '입력 안 함'으로 지워요."""
+    memo: Optional[str] = None
+    pitch_count: Optional[int] = None
+    fatigue: Optional[str] = None
+    pain: Optional[bool] = None
+    recorded_on: Optional[date] = None
 
 
 def _my_analyses(user: User, status: Optional[str] = None, kind: Optional[str] = None,
@@ -169,15 +204,53 @@ def get_analysis(analysis_id: int, user: User = Depends(current_user),
     return analysis_detail(require_own_analysis(db, analysis_id, user), db)
 
 
+@router.patch("/analyses/{analysis_id}")
+def edit_analysis(analysis_id: int, body: AnalysisEdit, user: User = Depends(current_user),
+                  db: Session = Depends(get_session)):
+    """올린 뒤에 메모·컨디션(투구 수, 피로도, 통증) 고치기. 내 기록만.
+    영상을 다시 분석하지 않고, 컨디션에 따라 달라지는 피드백 카드만 다시 만들어요.
+    이 기록을 '지난번'으로 비교하던 다음 기록의 피드백도 같이 다시 만들어요."""
+    a = require_own_analysis(db, analysis_id, user)
+    sent = body.model_fields_set                  # 실제로 보낸 칸만 바꿔요
+    memo = body.memo.strip() if "memo" in sent and body.memo is not None else a.memo
+    count = body.pitch_count if "pitch_count" in sent else a.pitch_count
+    fatigue = (body.fatigue or None) if "fatigue" in sent else a.fatigue
+    if a.kind == "bat":
+        count = None                              # 타격에는 투구 수가 없어요
+    _check_condition(count, fatigue, memo)
+    a.memo, a.pitch_count, a.fatigue = memo, count, fatigue
+    if "pain" in sent and body.pain is not None:
+        a.pain = body.pain
+    if "recorded_on" in sent:
+        if body.recorded_on is not None:
+            _check_recorded_on(body.recorded_on)
+        a.recorded_on = body.recorded_on
+    db.add(a)
+    worker.rebuild_feedback(db, a)
+    for nxt in db.exec(select(Analysis).where(Analysis.previous_id == a.id)).all():
+        worker.rebuild_feedback(db, nxt)
+    db.commit()
+    db.refresh(a)
+    return analysis_detail(a, db)
+
+
 @router.delete("/analyses/{analysis_id}", status_code=204)
 def delete_analysis(analysis_id: int, user: User = Depends(current_user),
                     db: Session = Depends(get_session)):
     a = require_own_analysis(db, analysis_id, user)
-    if a.video_file:
-        (VIDEO_DIR / a.video_file).unlink(missing_ok=True)
-    for m in (a.get("moments") or {}).values():
-        if m.get("image"):
-            (FRAME_DIR / m["image"]).unlink(missing_ok=True)
+    files = remove_analysis(db, a)
+    db.commit()
+    delete_files(files)
+
+
+def remove_analysis(db: Session, a: Analysis) -> list[Path]:
+    """분석 기록 1건을 DB 에서 지우고, 같이 지울 파일(원본 영상·장면 이미지) 목록을 돌려줘요.
+    기록 삭제 버튼과 회원 탈퇴(routers/account.py)가 같이 써요.
+
+    파일은 DB 확정(commit)이 성공한 '다음에' 지워요 (delete_files).
+    순서를 반대로 하면, DB 저장이 실패했을 때 기록은 남았는데 영상만 사라질 수 있어요."""
+    files = [VIDEO_DIR / a.video_file] if a.video_file else []
+    files += [FRAME_DIR / m["image"] for m in (a.get("moments") or {}).values() if m.get("image")]
     # 이 기록을 비교 기준으로 쓰던 기록, 공유한 게시글과의 연결을 끊어요.
     for other in db.exec(select(Analysis).where(Analysis.previous_id == a.id)).all():
         other.previous_id = None
@@ -187,7 +260,12 @@ def delete_analysis(analysis_id: int, user: User = Depends(current_user),
         db.add(post)
     db.flush()   # 연결을 먼저 끊고 나서 기록을 지워요 (참조키 검사)
     db.delete(a)
-    db.commit()
+    return files
+
+
+def delete_files(paths: list[Path]) -> None:
+    for p in paths:
+        p.unlink(missing_ok=True)
 
 
 @router.get("/compare")

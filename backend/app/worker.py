@@ -109,3 +109,18 @@ def run_analysis(analysis_id: int, extract_fn=None) -> None:
             log.exception("analysis %s failed", analysis_id)
             _update(session, a, status="failed",
                     error="분석 중 알 수 없는 오류가 났어요. 다른 영상으로 다시 시도해 주세요.")
+
+
+def rebuild_feedback(session: Session, a: Analysis) -> None:
+    """메모·컨디션을 고친 뒤 피드백 카드를 다시 만들어요 (영상을 다시 분석하지는 않아요).
+    피드백에는 컨디션 카드(통증, 투구 수 차이 등)가 들어 있어서, 컨디션이 바뀌면 같이 바뀌어야 해요.
+    확정(commit)은 부르는 쪽이 해요."""
+    if a.status != "done" or not a.get("metrics"):
+        return
+    prev = session.get(Analysis, a.previous_id) if a.previous_id else None
+    a.put("feedback", build_feedback(a.get("metrics"), prev.get("metrics") if prev else None,
+                                     a.get("quality"), prev.get("quality") if prev else None,
+                                     condition=condition_of(a),
+                                     prev_condition=condition_of(prev) if prev else None,
+                                     kind=a.kind))
+    session.add(a)

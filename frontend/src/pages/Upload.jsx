@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { listAnalyses, uploadAnalysis } from '../api.js'
 import { ErrorBox, PageHeader } from '../components/Common.jsx'
+import { savePending } from '../pendingUploads.js'
 import CameraGuide from '../components/CameraGuide.jsx'
 import { cameraGuideSupported } from '../components/cameraSupport.js'
 import { CameraIcon, UploadIcon } from '../components/Icons.jsx'
-import { ARM_STYLES, FATIGUE } from '../format.js'
+import { ARM_STYLES, FATIGUE, todayLocal } from '../format.js'
 
 const PITCH_TYPES = ['직구', '커브', '슬라이더', '체인지업', '기타']
 // 투구폼 선택지: '자동'은 영상에서 팔 높이를 보고 알아서 나눠요.
@@ -47,6 +48,10 @@ export default function Upload() {
   const [fatigue, setFatigue] = useState('')
   const [pain, setPain] = useState(false)
   const [memo, setMemo] = useState('')
+  const [recordedOn, setRecordedOn] = useState(todayLocal()) // 촬영한 날 (어제 찍은 영상이면 어제로)
+  const [saved, setSaved] = useState(false) // 인터넷이 끊겨 휴대폰에 보관했는지
+  // 과제 화면의 '영상 찍어 올리기'로 왔으면 과제 번호가 붙어 있어요 → 결과 화면에서 그 과제로 제출하기를 먼저 보여 줘요
+  const assignmentId = params.get('assignment')
   const [uploading, setUploading] = useState(false)
   const [progress, setProgress] = useState(0)
   const [error, setError] = useState('')
@@ -77,13 +82,42 @@ export default function Upload() {
     if (!file) return
     setUploading(true)
     setError('')
+    const fields = { file, kind, hand, pitchType, armStyle, pitchCount, fatigue, pain, memo, recordedOn }
     try {
-      const created = await uploadAnalysis({ file, kind, hand, pitchType, armStyle, pitchCount, fatigue, pain, memo }, setProgress)
+      const created = await uploadAnalysis(fields, setProgress)
+      if (assignmentId) sessionStorage.setItem('pn_assignment', assignmentId)
       navigate(`/analyzing/${created.id}`)
     } catch (err) {
-      setError(err.message)
       setUploading(false)
+      if (!err.network) {
+        setError(err.message)
+        return
+      }
+      // 인터넷이 끊겼으면 영상을 휴대폰에 보관해 두고, 연결되면 홈 화면에서 다시 올려요
+      try {
+        await savePending(fields)
+        setSaved(true)
+      } catch {
+        setError(err.message)
+      }
     }
+  }
+
+  if (saved) {
+    return (
+      <main className="page">
+        <PageHeader title="휴대폰에 보관했어요" />
+        <section className="card stack-sm">
+          <p>인터넷 연결이 약해서 영상을 올리지 못했어요. 영상과 입력한 내용은 이 휴대폰에 보관해 두었어요.</p>
+          <p className="small muted">
+            연결이 돌아오면 홈 화면에서 자동으로 다시 올려요. 촬영한 날({recordedOn})로 기록되니 나중에 올려도 괜찮아요.
+          </p>
+        </section>
+        <Link to="/" className="primary-button">
+          홈으로
+        </Link>
+      </main>
+    )
   }
 
   return (
@@ -311,6 +345,20 @@ export default function Upload() {
           </div>
         </fieldset>
 
+        <div className="condition-row">
+          <label htmlFor="recorded-on" className="small">
+            촬영한 날
+          </label>
+          <input
+            id="recorded-on"
+            type="date"
+            value={recordedOn}
+            max={todayLocal()}
+            onChange={(e) => setRecordedOn(e.target.value)}
+            className="date-input"
+          />
+        </div>
+
         <div className="field">
           <label htmlFor="memo">메모 (선택)</label>
           <input
@@ -319,14 +367,16 @@ export default function Upload() {
             maxLength={200}
             value={memo}
             onChange={(e) => setMemo(e.target.value)}
-            placeholder={isBat ? '예: 티배팅 20개째, 몸쪽 공 연습' : '예: 투구 수 40개째, 어깨 약간 뻐근함'}
+            placeholder={isBat ? '예: 티배팅 20개째, 몸쪽 공 연습' : '예: 불펜 30개, 커브 그립 바꿔 봄'}
           />
         </div>
 
         <ErrorBox message={error} />
 
         <div className="bottom-actions">
-          <span className="muted small center">영상은 분석에만 쓰이고, 언제든 삭제할 수 있어요</span>
+          <span className="muted small center">
+            영상은 분석에만 쓰이고, 언제든 삭제할 수 있어요. 원본 영상은 90일 뒤 자동으로 지워요 (장면 사진·지표는 남아요)
+          </span>
           <button type="submit" className="primary-button" disabled={!file || uploading}>
             {uploading ? `올리는 중… ${Math.round(progress * 100)}%` : '분석 시작'}
           </button>

@@ -1,6 +1,15 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { deleteGroup, getGroup, removeMember, resetInviteCode, setMemberRole } from '../api.js'
+import {
+  blockUser,
+  deleteGroup,
+  getGroup,
+  removeMember,
+  resetInviteCode,
+  setMemberRole,
+  transferOwner,
+  unblockUser,
+} from '../api.js'
 import { Avatar, ErrorBox, Loading, PageHeader, RoleBadge } from '../components/Common.jsx'
 import { CopyIcon, ShareIcon } from '../components/Icons.jsx'
 import { KINDS } from '../format.js'
@@ -119,6 +128,16 @@ export default function GroupMembers() {
                 </strong>
               </span>
               <RoleBadge role={m.role} showMember />
+              {/* 차단: 나에게만 이 사람의 글·댓글·알림이 안 보여요. 상대는 몰라요. */}
+              {!m.is_me && (
+                <button type="button" className="tiny-button" onClick={() => run(async () => {
+                  if (m.blocked_by_me) await unblockUser(m.id)
+                  else await blockUser(m.id)
+                  await load()
+                })}>
+                  {m.blocked_by_me ? '차단 해제' : '차단'}
+                </button>
+              )}
               {isOwner && m.role !== 'owner' && (
                 <div className="member-actions">
                   <button
@@ -131,6 +150,20 @@ export default function GroupMembers() {
                   >
                     {m.role === 'coach' ? '팀원으로' : '코치로 지정'}
                   </button>
+                  {confirm?.type === 'owner' && confirm.userId === m.id ? (
+                    <button type="button" className="tiny-button danger" onClick={() => run(async () => {
+                      await transferOwner(id, m.id)
+                      setConfirm(null)
+                      await load()
+                    })}>
+                      정말 넘기기
+                    </button>
+                  ) : (
+                    // 팀장을 넘기면 나는 코치가 돼요. 팀장이 바뀌거나 탈퇴하기 전에 써요.
+                    <button type="button" className="tiny-button" onClick={() => setConfirm({ type: 'owner', userId: m.id })}>
+                      팀장 넘기기
+                    </button>
+                  )}
                   {confirm?.type === 'kick' && confirm.userId === m.id ? (
                     <button type="button" className="tiny-button danger" onClick={() => run(async () => {
                       await removeMember(id, m.id)
