@@ -76,13 +76,15 @@ def analysis_summary(a: Analysis) -> dict:
 
 def analysis_detail(a: Analysis, db: Session, include_previous: bool = True, show_condition: bool = True) -> dict:
     """include_previous=False: 팀에 공유된 영상을 볼 때는 다른 기록 정보를 숨겨요.
-    show_condition=False: 컨디션(투구 수·피로·통증)과 컨디션 카드를 숨겨요 (공유할 때 고르지 않았으면)."""
+    show_condition=False: 컨디션(투구 수·피로·통증)·메모와 컨디션 카드를 숨겨요 (공유할 때 고르지 않았으면).
+    메모에는 '어깨가 뻐근함' 같은 건강 정보가 적히기 쉬워서 컨디션과 같이 다뤄요 (2026-12 사용자 결정)."""
     moments = a.get("moments") or {}
     prev = db.get(Analysis, a.previous_id) if (include_previous and a.previous_id) else None
     summary = analysis_summary(a)
     feedback = a.get("feedback") or []
     if not show_condition:
         summary["condition"] = None
+        summary["memo"] = ""
         feedback = without_condition(feedback)
         summary["feedback_count"] = len(feedback)
     return {

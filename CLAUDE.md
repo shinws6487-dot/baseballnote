@@ -159,8 +159,8 @@ frontend/eslint.config.js  ESLint 설정 (npm run lint)
   '몇 개까지 괜찮다'는 정답은 말하지 않고 숫자(최근 7일, 그 전 3주 주당 평균, 마지막 투구일)만 보여요. 투구 수 기록은 팀에 공유되지 않아요.
 - 코치용 팀 한눈에 보기(`routers/overview.py`): 팀장·코치만. **그 팀에 공유한 기록과 과제만** 써요 (공유 안 한 기록·투구 수는 절대 안 나와요). 점수·순위 없음.
   공유 영상 비교(`/groups/{id}/compare`, 게시글 번호로)는 같은 선수·같은 종류만, 팀장·코치 또는 본인만.
-- **컨디션 공유(2026-12 사용자 결정)**: 팀에 공유할 때 '컨디션도 같이 보여 주기'(`Post.share_condition`, 기본 꺼짐)를 고른 경우에만
-  팀원에게 투구 수·피로·통증과 컨디션 카드(`feedback.CONDITION_CARD_TITLES`)를 보내요. 고르지 않으면 API 응답·팀 한눈에 보기·
+- **컨디션·메모 공유(2026-12 사용자 결정)**: 팀에 공유할 때 '컨디션·메모도 같이 보여 주기'(`Post.share_condition`, 기본 꺼짐)를 고른 경우에만
+  팀원에게 투구 수·피로·통증·메모와 컨디션 카드(`feedback.CONDITION_CARD_TITLES`)를 보내요. 고르지 않으면 API 응답·팀 한눈에 보기·
   팀원이 묻는 AI 에도 넘기지 않아요 (`access.can_see_condition`, `serializers.analysis_detail(show_condition=)`). 새 화면도 이 규칙을 지켜 주세요.
 - **원본 영상 보관 90일(2026-12 사용자 결정)**: `app/retention.py` 가 원본 영상만 지우고 `video_file=None`, `video_deleted_at` 을 적어요.
   장면 사진·지표·피드백은 남아요. 기간은 `PITCH_NOTE_VIDEO_RETENTION_DAYS` (0 = 정리 안 함).

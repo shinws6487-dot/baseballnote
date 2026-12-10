@@ -72,8 +72,9 @@ export default function PostDetail() {
               {post.share_condition && conditionLabel(a.condition) && (
                 <p className="small muted">컨디션: {conditionLabel(a.condition)}</p>
               )}
-              {!post.share_condition && post.author.id === user.id && conditionLabel(a.condition) && (
-                <p className="tiny muted">내 컨디션({conditionLabel(a.condition)})은 팀원에게 보이지 않아요.</p>
+              {post.share_condition && a.memo && <p className="small muted">메모: {a.memo}</p>}
+              {!post.share_condition && post.author.id === user.id && (conditionLabel(a.condition) || a.memo) && (
+                <p className="tiny muted">내 컨디션·메모는 팀원에게 보이지 않아요.</p>
               )}
               <AnalysisViewer analysis={a} moment={moment} onMomentChange={setMoment} />
             </div>

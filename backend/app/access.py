@@ -64,8 +64,8 @@ def can_view_analysis(db: Session, a: Analysis, user: User) -> bool:
 
 
 def can_see_condition(db: Session, a: Analysis, user: User) -> bool:
-    """이 기록의 컨디션(투구 수·피로·통증)을 볼 수 있는지.
-    내 기록이면 늘, 남의 기록이면 '컨디션도 같이 보여 주기'를 골라 내가 있는 팀에 공유한 경우만."""
+    """이 기록의 컨디션(투구 수·피로·통증)·메모를 볼 수 있는지.
+    내 기록이면 늘, 남의 기록이면 '컨디션·메모도 같이 보여 주기'를 골라 내가 있는 팀에 공유한 경우만."""
     if a.user_id == user.id:
         return True
     shared_in = db.exec(select(Post.group_id).where(Post.analysis_id == a.id, Post.share_condition)).all()

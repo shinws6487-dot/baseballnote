@@ -367,7 +367,7 @@ export default function Upload() {
             maxLength={200}
             value={memo}
             onChange={(e) => setMemo(e.target.value)}
-            placeholder={isBat ? '예: 티배팅 20개째, 몸쪽 공 연습' : '예: 투구 수 40개째, 어깨 약간 뻐근함'}
+            placeholder={isBat ? '예: 티배팅 20개째, 몸쪽 공 연습' : '예: 불펜 30개, 커브 그립 바꿔 봄'}
           />
         </div>
 

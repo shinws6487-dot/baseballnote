@@ -57,7 +57,7 @@ function MemberRow({ m, recentDays, groupId }) {
             최근 공유: {formatDate(s.created_at)} {VIDEO_KINDS[s.kind]} 영상
             {s.reliability && <span className="muted"> · 신뢰도 {RELIABILITY[s.reliability]}</span>}
           </span>
-          {/* pain 은 선수가 '컨디션도 같이 보여 주기'를 골랐을 때만 true/false, 아니면 null (안 보여요) */}
+          {/* pain 은 선수가 '컨디션·메모도 같이 보여 주기'를 골랐을 때만 true/false, 아니면 null (안 보여요) */}
           {s.pain && <span className="badge badge-failed">통증 기록 있음</span>}
           {s.check_titles.length > 0 && (
             <ul className="overview-checks tiny">

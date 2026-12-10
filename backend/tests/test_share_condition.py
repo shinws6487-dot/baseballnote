@@ -1,4 +1,4 @@
-"""공유할 때 컨디션(투구 수·피로·통증)을 보여 줄지 직접 골라요. 기본은 '안 보여 줌'.
+"""공유할 때 컨디션(투구 수·피로·통증)·메모를 보여 줄지 직접 골라요. 기본은 '안 보여 줌'.
 통증은 건강 정보라서, 고르지 않았으면 팀원에게 데이터로도(API 응답) 보내지 않아요."""
 import pytest
 
@@ -41,25 +41,27 @@ def _share(player, gid, aid, share):
 
 def test_condition_hidden_by_default(team, video):
     player, mate, gid = team
-    aid = upload(player, video, pitch_count="70", fatigue="tired", pain="1").json()["id"]
+    aid = upload(player, video, pitch_count="70", fatigue="tired", pain="1", memo="어깨가 뻐근함").json()["id"]
     post = _share(player, gid, aid, share=False)
     assert post["share_condition"] is False
 
     seen = mate.get(f"/api/posts/{post['id']}").json()["analysis"]
     assert seen["condition"] is None                               # 데이터로도 안 보내요
+    assert seen["memo"] == ""                                      # 메모도 건강 이야기가 많아서 같이 숨겨요
     assert all(c["title"] != "통증이 있다고 기록했어요" for c in seen["feedback"])
     # 글쓴이 자신은 자기 기록이니 그대로 봐요
     mine = player.get(f"/api/posts/{post['id']}").json()["analysis"]
-    assert mine["condition"]["pain"] is True
+    assert mine["condition"]["pain"] is True and mine["memo"] == "어깨가 뻐근함"
     assert any(c["title"] == "통증이 있다고 기록했어요" for c in mine["feedback"])
 
 
 def test_condition_shown_when_chosen(team, video):
     player, mate, gid = team
-    aid = upload(player, video, pitch_count="70", pain="1").json()["id"]
+    aid = upload(player, video, pitch_count="70", pain="1", memo="어깨가 뻐근함").json()["id"]
     post = _share(player, gid, aid, share=True)
     seen = mate.get(f"/api/posts/{post['id']}").json()["analysis"]
     assert seen["condition"] == {"pitch_count": 70, "fatigue": None, "pain": True}
+    assert seen["memo"] == "어깨가 뻐근함"
     assert any(c["title"] == "통증이 있다고 기록했어요" for c in seen["feedback"])
 
 

@@ -137,7 +137,7 @@ class Post(SQLModel, table=True):
     author_id: int = Field(foreign_key="user.id")
     analysis_id: Optional[int] = Field(default=None, foreign_key="analysis.id")
     body: str = ""
-    # 영상의 컨디션(투구 수·피로·통증)도 팀원에게 보여 줄지. 통증은 건강 정보라 기본은 '안 보여 줌'.
+    # 영상의 컨디션(투구 수·피로·통증)과 메모도 팀원에게 보여 줄지. 건강 정보라 기본은 '안 보여 줌'.
     share_condition: bool = False
     created_at: datetime = Field(default_factory=now_utc, index=True)
 

@@ -3,7 +3,7 @@
 개인정보 규칙을 그대로 지켜요: '내 기록은 나만, 팀에 공유한 기록은 그 팀원만'.
 그래서 이 화면은 코치가 이미 볼 수 있는 것만 모아 보여 줘요.
 - 이 팀에 '공유한' 기록 (공유하지 않은 기록·투구 수 기록은 절대 안 나와요)
-  통증 여부는 선수가 공유할 때 '컨디션도 같이 보여 주기'를 고른 경우만 보여요.
+  통증 여부는 선수가 공유할 때 '컨디션·메모도 같이 보여 주기'를 고른 경우만 보여요.
 - 이 팀의 과제 현황
 - 이 팀에서 마지막으로 글·댓글을 쓴 때
 점수·순위는 매기지 않아요. 누가 무엇을 살펴보면 좋을지 '사실'만 늘어놓아요.
@@ -148,7 +148,7 @@ def player_shared(group_id: int, player_id: int, user: User = Depends(current_us
 def compare_shared(group_id: int, before: int, after: int, user: User = Depends(current_user),
                    db: Session = Depends(get_session)):
     """공유 글 두 개(before·after = 게시글 번호)의 영상을 비교해요. 같은 선수·같은 종류만.
-    컨디션 비교는 두 글 모두 '컨디션도 같이 보여 주기'를 골랐을 때만 넣어요."""
+    컨디션 비교는 두 글 모두 '컨디션·메모도 같이 보여 주기'를 골랐을 때만 넣어요."""
     pairs = {}
     for which, post_id in (("before", before), ("after", after)):
         post = db.get(Post, post_id)

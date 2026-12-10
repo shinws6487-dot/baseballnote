@@ -131,7 +131,7 @@ CONDITION_CARD_TITLES = {PAIN_CARD_TITLE, CONDITION_DIFF_TITLE}
 
 def without_condition(cards: list[dict]) -> list[dict]:
     """컨디션(투구 수·피로·통증)이 드러나는 카드를 뺀 목록. 통증은 건강 정보라
-    선수가 '컨디션도 같이 보여 주기'를 고른 경우에만 팀원에게 보여요."""
+    선수가 '컨디션·메모도 같이 보여 주기'를 고른 경우에만 팀원에게 보여요."""
     return [c for c in cards if c.get("title") not in CONDITION_CARD_TITLES]
 
 
