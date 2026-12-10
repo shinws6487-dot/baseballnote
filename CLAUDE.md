@@ -38,7 +38,11 @@
 ```
 backend/app/
   main.py                 라우터 연결
-  routers/auth.py         회원가입·로그인
+  routers/auth.py         회원가입(개인정보 동의 필수)·로그인
+  routers/account.py      내 계정: 닉네임·비밀번호 바꾸기, 회원 탈퇴 (탈퇴는 내 것만 모두 지우기)
+  routers/safety.py       신고(팀장이 처리, 신고자 익명)·차단(나에게만 안 보이게, 같은 팀 사람만)
+  routers/workload.py     누적 투구 수 (최근 28일: 직접 적은 수 > 영상의 '몇 번째 공' > 모름)
+  routers/overview.py     코치용 팀 한눈에 보기 (팀장·코치만, 이 팀에 '공유한' 기록·과제만)
   routers/analyses.py     내 분석 (업로드·결과·비교·삭제)
   routers/community.py    팀·게시글·댓글·좋아요
   routers/assignments.py  코치 과제 / routers/notifications.py 새 댓글·새 과제 알림
@@ -46,6 +50,7 @@ backend/app/
   config.py               설정 (backend/.env 읽기, 배포 스위치 PITCH_NOTE_DEPLOY, AI 모델) — 예시는 backend/.env.example
   ai/llm.py knowledge.py coach.py   AI 코치 도우미: Ollama 연결 / 문서 조각·임베딩 캐시·검색(RAG) / 규칙·기록 요약
   routers/ai.py           /api/ai/status, /api/ai/chat
+backend/migrations/       Alembic DB 마이그레이션 (사용법 migrations/README.md, alembic.ini 는 영어만)
 backend/knowledge/        AI 가 근거로 쓰는 문서 (.md, '## 절' 단위로 잘라요. 고치면 바뀐 조각만 다시 임베딩)
   routers/media.py        영상·장면 이미지 (권한 확인 후 전달)
   security.py access.py   로그인 세션 / 볼 수 있는 권한 규칙
@@ -61,7 +66,9 @@ backend/tests/            pytest (가짜 투구 동작으로 모델 없이 돌�
 docs/ERD.md               DB 표 관계 그림 (models.py 를 바꾸면 같이 고쳐 주세요)
 frontend/src/
   pages/                  Home, Upload, Analyzing, Result, Compare, Trends(지표 흐름), AuthPage,
-                          Community, GroupFeed, GroupMembers, NewPost, PostDetail, Notifications(새 댓글), AiPage(/ai)
+                          Community, GroupFeed, GroupMembers, NewPost, PostDetail, Notifications(새 댓글), AiPage(/ai),
+                          Account(/account 내 계정), Privacy(/privacy 개인정보 처리방침 초안, 로그인 없이 열림),
+                          Workload(/workload 투구 수), TeamOverview·TeamReports(/community/:id/overview·reports)
   components/AiCoach.jsx  AI 대화창 (결과 화면·팀 게시글·AI 페이지에서 같이 써요)
   components/             DeviceGate, AnalysisViewer, PostCard, CameraGuide(촬영 도우미), Common, Icons
   auth.jsx authContext.js(useAuth) api.js format.js styles.css
@@ -91,10 +98,13 @@ frontend/eslint.config.js  ESLint 설정 (npm run lint)
 - GitHub Actions(`.github/workflows/ci.yml`)가 PR 마다 위 확인(pytest, lint, build)을 리눅스에서 다시 돌려요.
   그래서 테스트·코드에 Windows 에서만 되는 것(경로 `C:\`, 콘솔 인코딩 cp949 등)을 넣지 말아 주세요.
 - **DB 표 모양(models.py)을 바꿀 때**
-  - **칸 추가**: 서버가 켜질 때 `app/db.py` 의 `add_missing_columns` 가 빠진 칸을 자동으로 넣어요 (`backend\data` 를 지우지 않아도 돼요).
-    새 칸에는 **꼭 기본값**을 정해 주세요 (기존 기록에 들어갈 값). 기본값 없는 필수 칸은 자동으로 못 넣어요.
-  - **칸 이름 변경·삭제·종류 변경**은 자동으로 안 돼서 `backend\data` 폴더를 지워야 해요. 이럴 땐 꼭 알려 주세요.
-  - 어느 쪽이든 models.py 를 바꿨다는 건 알려 주세요. (다음 단계로 Alembic 도입 예정)
+  - **Alembic 마이그레이션 파일을 꼭 같이 만들어요**: backend 폴더에서 `alembic revision --autogenerate -m "영어 설명"`
+    → `migrations/versions/` 에 생긴 파일을 열어 확인 (칸 이름 바꾸기·CHECK 바꾸기·기존 기록이 있는 표의 필수 칸은 직접 고쳐야 해요).
+    서버가 켜질 때 `app/db.py` 의 `init_db` 가 자동으로 적용해요 (`backend\data` 를 지우지 않아도 돼요).
+    빠뜨리면 `tests/test_migrations.py` 가 실패해요. 자세한 건 `backend/migrations/README.md`.
+  - `alembic.ini` 에는 한글을 쓰지 않아요 (Windows 에서 cp949 로 읽어서 모든 alembic 명령이 실패해요). 마이그레이션 설명·첫 줄도 영어로.
+  - 버전 기록이 없는 예전 DB 는 `create_all` + `add_missing_columns` 로 맞춘 뒤 `stamp head` 해요 (Alembic 전 DB 용).
+  - models.py 를 바꿨다는 건 꼭 알려 주세요.
   - DB 규칙: 참조키 검사가 켜져 있어요 (`db.py` 의 `PRAGMA foreign_keys=ON`). 여러 표를 지울 때는
     가리키는 쪽(댓글·과제 등)을 먼저 지우고 `db.flush()` 한 다음 부모(글·팀)를 지워요.
     CHECK 규칙(`models.py` 의 `CheckConstraint`)은 표를 새로 만들 때만 붙어요.
@@ -132,12 +142,27 @@ frontend/eslint.config.js  ESLint 설정 (npm run lint)
 - https 로 들어오면 로그인 쿠키에 Secure 가 자동으로 붙어요 (cloudflared 터널 포함).
 - 설정은 `backend/.env` (예시 `.env.example`, git 에 안 올라감). `PITCH_NOTE_DEPLOY=1` 이면 /docs 숨김 + Secure 쿠키.
   테스트는 `PITCH_NOTE_ENV_FILE=""` 로 내 PC 의 .env 를 읽지 않아요 (`tests/conftest.py`).
+- 회원 탈퇴(`POST /api/account/delete`)는 비밀번호를 다시 확인하고, 내 기록·영상 파일·글·댓글·좋아요·과제·팀원 자격·세션을 지워요.
+  나 혼자 있는 팀은 팀째로 지우고, 다른 팀원이 있는 팀의 팀장이면 '팀장 넘기기'(`POST /api/groups/{id}/owner`)를 먼저 하라고 막아요.
+  **새 표(테이블)에 user_id 를 가리키는 칸을 만들면, 탈퇴할 때 그 줄도 지우도록 `account.py` 에 꼭 추가**해 주세요 (참조키 검사 때문에 탈퇴가 실패해요).
+  글·댓글을 지울 때는 꼭 `community.py` 의 `_delete_post`·`_delete_comment` 를 써요 (그 글을 가리키는 신고의 연결을 먼저 끊어요).
+  영상 파일은 DB 저장이 끝난 '다음에' 지워요 (`analyses.py` 의 `remove_analysis` → `delete_files`).
+- 개인정보 처리방침(`Privacy.jsx`)은 앱이 실제로 하는 일과 같아야 해요. 기능(저장하는 정보·공개 범위·외부 전송)을 바꾸면 같이 고쳐 주세요.
+- 신고·차단(`routers/safety.py`): 신고는 그 팀 **팀장에게만**, 신고한 사람 이름은 팀장에게도 안 보여요. 팀장이 '문제없음'/'내용 삭제'로 처리.
+  차단은 같은 팀 사람만, 나에게만 그 사람의 글·댓글·알림이 안 보여요 (`access.blocked_ids`). 팀·과제·역할은 그대로.
+- 누적 투구 수(`routers/workload.py`): 하루 투구 수 = 직접 적은 수(`PitchDay`, 0 = 쉰 날) > 그날 영상의 '몇 번째 공' 최댓값 > 모름(0으로 치지 않음).
+  '몇 개까지 괜찮다'는 정답은 말하지 않고 숫자(최근 7일, 그 전 3주 주당 평균, 마지막 투구일)만 보여요. 투구 수 기록은 팀에 공유되지 않아요.
+- 코치용 팀 한눈에 보기(`routers/overview.py`): 팀장·코치만. **그 팀에 공유한 기록과 과제만** 써요 (공유 안 한 기록·투구 수는 절대 안 나와요). 점수·순위 없음.
+- 기록 메모·컨디션 고치기(`PATCH /api/analyses/{id}`): 영상은 다시 분석하지 않고 피드백 카드만 다시 만들어요
+  (`worker.rebuild_feedback`, 이 기록을 '지난번'으로 쓰는 다음 기록도 같이).
 - 내 기록 검색(`GET /api/analyses?q=&kind=`)과 CSV 내려받기(`/api/analyses/export.csv`)는 내 기록만 (`user_id` 조건).
 
 ## 다음에 하고 싶은 일 (우선순위 순)
 1. 실제 투구 영상으로 분석 정확도 확인·보정
-2. Alembic 으로 DB 마이그레이션 (지금은 '칸 추가'만 자동: `app/db.py`)
-3. 신고·차단, 개인정보 처리방침, 만 14세 미만 보호자 동의 (실서비스 전 필수)
+2. 만 14세 미만 회원 처리 결정(가입 제한 또는 보호자 동의 절차), 개인정보 처리방침 초안 채우기(운영자 연락처·백업 보관 기간·
+   통증 정보 같은 민감정보 별도 동의 여부를 전문가 검토) (실서비스 전 필수)
+   (내 계정·탈퇴·팀장 넘기기·가입 동의·신고·차단·Alembic·투구 수·팀 한눈에 보기·메모 고치기는 완료)
+3. AI 코치 도우미가 '내 최근 투구 수'도 참고하게 하기 (지금은 기록 하나와 지난번 기록만)
 4. 알림을 앱 밖(휴대폰 푸시)으로도 보내기 — 지금은 앱 안 배지·목록만 (지표 흐름 그래프·새 댓글 알림은 완료)
 5. https 배포 (PWA 설치 가능하게) — 잠깐 확인은 cloudflared 임시 터널 (README 5번)
 6. AI 코치 도우미: 외부 AI 키(OpenAI 등) 연결 — 사용자가 다시 말해 줄 때 (`app/ai/llm.py` 에 같은 모양의 클래스 추가), 실제 선수·코치 피드백으로 knowledge 문서 다듬기

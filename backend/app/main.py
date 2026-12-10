@@ -5,11 +5,15 @@ API 문서: http://localhost:8000/docs
 
 기능별 API 는 app/routers 폴더에 나눠 두었어요.
 - auth.py       회원가입 · 로그인
+- account.py    내 계정 (닉네임·비밀번호 바꾸기, 회원 탈퇴)
 - analyses.py   내 투구·타격 분석 (업로드 · 결과 · 비교)
 - community.py  팀 · 게시글 · 댓글
 - media.py      영상 · 장면 이미지 (권한 확인 후 전달)
 - notifications.py  새 댓글·새 과제 알림
 - assignments.py    코치 과제
+- safety.py         신고 · 차단
+- workload.py       누적 투구 수 (최근 28일)
+- overview.py       코치용 팀 한눈에 보기 (팀에 공유한 기록·과제만)
 - ai.py             AI 코치 도우미 (Ollama + RAG)
 """
 from contextlib import asynccontextmanager
@@ -20,7 +24,7 @@ from fastapi.staticfiles import StaticFiles
 
 from .config import BASE_DIR, DEPLOY, FRONTEND_ORIGINS, api_doc_urls
 from .db import init_db
-from .routers import ai, analyses, assignments, auth, community, media, notifications
+from .routers import account, ai, analyses, assignments, auth, community, media, notifications, overview, safety, workload
 
 
 @asynccontextmanager
@@ -40,10 +44,14 @@ app.add_middleware(
 )
 
 app.include_router(auth.router)
+app.include_router(account.router)
 app.include_router(analyses.router)
 app.include_router(community.router)
 app.include_router(notifications.router)
 app.include_router(assignments.router)
+app.include_router(safety.router)
+app.include_router(workload.router)
+app.include_router(overview.router)
 app.include_router(ai.router)
 app.include_router(media.router)
 

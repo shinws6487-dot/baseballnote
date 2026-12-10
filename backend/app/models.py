@@ -5,6 +5,8 @@
 - Group / Membership : 커뮤니티 팀(아카데미·동호회)과 팀원
 - Post / Comment / PostLike : 팀 안의 게시글, 댓글, 좋아요
 - Assignment         : 코치가 팀원에게 내준 과제 (팀원 한 명당 한 줄)
+- Report / Block     : 글·댓글 신고(팀장이 처리), 사람 차단(나에게만 안 보이게)
+- PitchDay           : 하루에 던진 공 수 (직접 적은 기록)
 
 계산 결과(지표, 핵심 순간, 피드백)는 JSON 문자열로 저장해요.
 
@@ -38,6 +40,8 @@ class User(SQLModel, table=True):
     created_at: datetime = Field(default_factory=now_utc)
     # 새 댓글 알림을 마지막으로 확인한 시각 (이보다 늦게 달린 댓글이 '새 댓글'이에요)
     notifications_seen_at: Optional[datetime] = None
+    # 가입할 때 개인정보 처리방침에 동의한 시각 (이 칸이 생기기 전에 가입한 사람은 비어 있어요)
+    privacy_agreed_at: Optional[datetime] = None
 
 
 class AuthSession(SQLModel, table=True):
@@ -162,3 +166,61 @@ class Assignment(SQLModel, table=True):
     created_at: datetime = Field(default_factory=now_utc)
     done_at: Optional[datetime] = None              # 선수가 '했어요'를 누른 시각
     done_note: str = ""                             # 선수가 남긴 한마디
+
+
+# ---------------------------------------------------------------------------
+# 신고 · 차단
+# ---------------------------------------------------------------------------
+class Report(SQLModel, table=True):
+    """팀 안의 글·댓글 신고. 팀장에게만 보여요 (신고한 사람 이름은 팀장에게도 안 보여요).
+
+    신고된 글·댓글이 지워져도 신고 기록은 남아요 (처리 내역). 그래서
+    - post_id / comment_id 는 내용이 지워지면 비워요(NULL).
+    - excerpt 에 신고할 때의 내용 앞부분을 적어 둬요.
+    - 사람이 탈퇴하면 reporter_id / target_user_id 도 비워요."""
+    __table_args__ = (
+        CheckConstraint("target_kind IN ('post', 'comment')", name="ck_report_target_kind"),
+        CheckConstraint("reason IN ('spam', 'abuse', 'privacy', 'other')", name="ck_report_reason"),
+        CheckConstraint("status IN ('open', 'dismissed', 'removed')", name="ck_report_status"),
+    )
+    id: Optional[int] = Field(default=None, primary_key=True)
+    group_id: int = Field(foreign_key="group.id", index=True)
+    target_kind: str                                   # post 글 / comment 댓글
+    post_id: Optional[int] = Field(default=None, foreign_key="post.id", index=True)
+    comment_id: Optional[int] = Field(default=None, foreign_key="comment.id", index=True)
+    target_user_id: Optional[int] = Field(default=None, foreign_key="user.id")   # 글·댓글을 쓴 사람
+    reporter_id: Optional[int] = Field(default=None, foreign_key="user.id", index=True)
+    reason: str                                        # spam 도배·광고 / abuse 욕설·괴롭힘 / privacy 개인정보 노출 / other 기타
+    detail: str = ""                                   # 신고한 사람이 덧붙인 말 (200자까지)
+    excerpt: str = ""                                  # 신고할 때의 내용 앞부분 (지워져도 무엇이었는지 알 수 있게)
+    status: str = "open"                               # open 처리 전 / dismissed 문제없음 / removed 내용 삭제
+    created_at: datetime = Field(default_factory=now_utc)
+    resolved_at: Optional[datetime] = None
+
+
+class Block(SQLModel, table=True):
+    """차단: blocker 에게만 blocked 의 글·댓글·알림이 안 보여요 (상대는 차단된 걸 몰라요)."""
+    __table_args__ = (UniqueConstraint("blocker_id", "blocked_id"),)
+    id: Optional[int] = Field(default=None, primary_key=True)
+    blocker_id: int = Field(foreign_key="user.id", index=True)
+    blocked_id: int = Field(foreign_key="user.id")
+    created_at: datetime = Field(default_factory=now_utc)
+
+
+# ---------------------------------------------------------------------------
+# 투구 수 기록
+# ---------------------------------------------------------------------------
+class PitchDay(SQLModel, table=True):
+    """하루에 던진 공 수를 직접 적은 기록 (영상을 안 찍은 날도 적을 수 있게).
+    pitches 가 0 이면 '쉰 날'이라고 적은 거예요. 날짜는 한국 날짜예요.
+    이 기록이 없는 날은 그날 영상의 '몇 번째 공' 중 가장 큰 값으로 짐작해요 (routers/workload.py)."""
+    __table_args__ = (
+        UniqueConstraint("user_id", "day"),                       # 한 사람이 같은 날을 두 번 적지 않게
+        CheckConstraint("pitches BETWEEN 0 AND 500", name="ck_pitchday_pitches"),
+    )
+    id: Optional[int] = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="user.id", index=True)
+    day: date
+    pitches: int
+    note: str = ""
+    updated_at: datetime = Field(default_factory=now_utc)

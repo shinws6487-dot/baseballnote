@@ -87,12 +87,44 @@ def add_missing_columns(bind: Engine) -> list[str]:
     return added
 
 
+def alembic_config(connection=None):
+    """Alembic 설정 (backend/alembic.ini + migrations 폴더). connection 을 주면 그 연결로 마이그레이션해요."""
+    from alembic.config import Config
+
+    from .config import BASE_DIR
+
+    cfg = Config(str(BASE_DIR / "alembic.ini"))
+    cfg.set_main_option("script_location", str(BASE_DIR / "migrations"))
+    if connection is not None:
+        cfg.attributes["connection"] = connection
+    return cfg
+
+
 def init_db() -> None:
+    """서버가 켜질 때 DB 표 모양을 models.py 에 맞춰요. (Alembic 마이그레이션, 수업 DB 관리)
+
+    1) DB 에 'alembic_version'(지금 몇 번째 마이그레이션까지 했는지) 기록이 있으면
+       → 그 뒤의 마이그레이션 파일만 차례로 실행해요 (upgrade head).
+    2) 기록이 없으면 = 새 DB 이거나 Alembic 을 들이기 전에 만든 DB
+       → 예전 방식(create_all + add_missing_columns)으로 지금 models.py 모양을 만든 뒤
+         '최신 마이그레이션까지 한 DB'라고 적어요 (stamp head).
+    models.py 를 바꿀 때는 마이그레이션 파일도 꼭 만들어 주세요 (migrations/README.md).
+    잊으면 tests/test_migrations.py 가 알려 줘요.
+    """
+    from alembic import command
+
     # models.py 를 불러와야 테이블 정의가 등록돼요.
     from . import models  # noqa: F401
 
-    SQLModel.metadata.create_all(engine)
-    add_missing_columns(engine)
+    with engine.begin() as conn:
+        versioned = inspect(conn).has_table("alembic_version")
+        if versioned:
+            command.upgrade(alembic_config(conn), "head")
+    if not versioned:
+        SQLModel.metadata.create_all(engine)
+        add_missing_columns(engine)
+        with engine.begin() as conn:
+            command.stamp(alembic_config(conn), "head")
 
 
 def get_session():

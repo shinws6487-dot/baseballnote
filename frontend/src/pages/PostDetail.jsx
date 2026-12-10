@@ -1,17 +1,20 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { addComment, deleteComment, deletePost, getPost } from '../api.js'
+import { useAuth } from '../authContext.js'
 import AiCoach from '../components/AiCoach.jsx'
 import { AnalysisViewer, MetricGrid } from '../components/AnalysisViewer.jsx'
 import { Avatar, ErrorBox, Loading, PageHeader, RoleBadge } from '../components/Common.jsx'
 import { CommentIcon } from '../components/Icons.jsx'
 import { LikeButton, PostAuthor } from '../components/PostCard.jsx'
+import ReportButton from '../components/ReportButton.jsx'
 import { formatDate, handLabel, momentLabel, momentsFor, pitchLabel, timeAgo } from '../format.js'
 
 // 게시글 하나: 공유한 투구·타격 영상(장면·지표) + 댓글. 댓글은 특정 장면을 골라서 달 수 있어요.
 export default function PostDetail() {
   const { id } = useParams()
   const navigate = useNavigate()
+  const { user } = useAuth()
   const [post, setPost] = useState(null)
   const [moment, setMoment] = useState('foot_plant')
   const [confirmDelete, setConfirmDelete] = useState(false)
@@ -52,6 +55,9 @@ export default function PostDetail() {
     <main className="page">
       <PageHeader title={post.group.name} subtitle="게시글" backTo={feedUrl} />
 
+      {post.author_blocked && (
+        <p className="card notice-box small">내가 차단한 사람의 글이에요. 피드에서는 보이지 않아요. (내 계정 화면에서 차단을 풀 수 있어요)</p>
+      )}
       <article className="stack">
         <PostAuthor post={post} />
         {post.body && <p className="post-body">{post.body}</p>}
@@ -77,6 +83,11 @@ export default function PostDetail() {
             <CommentIcon />
             {post.comments.length}
           </span>
+          {post.author.id !== user.id && (
+            <span className={post.can_delete ? '' : 'push-right'}>
+              <ReportButton target={{ kind: 'post', id: post.id }} />
+            </span>
+          )}
           {post.can_delete && !confirmDelete && (
             <button type="button" className="text-button muted push-right" onClick={() => setConfirmDelete(true)}>
               글 삭제
@@ -104,6 +115,7 @@ export default function PostDetail() {
             <CommentItem
               key={c.id}
               c={c}
+              mine={c.author.id === user.id}
               kind={a?.kind}
               onJump={jumpTo}
               onDeleted={() => setPost({ ...post, comments: post.comments.filter((x) => x.id !== c.id) })}
@@ -124,7 +136,7 @@ export default function PostDetail() {
   )
 }
 
-function CommentItem({ c, kind, onJump, onDeleted }) {
+function CommentItem({ c, mine, kind, onJump, onDeleted }) {
   const [error, setError] = useState('')
   async function remove() {
     try {
@@ -149,11 +161,14 @@ function CommentItem({ c, kind, onJump, onDeleted }) {
           </button>
         )}
         <p className="small">{c.body}</p>
-        {c.can_delete && (
-          <button type="button" className="tiny-button" onClick={remove}>
-            삭제
-          </button>
-        )}
+        <div className="comment-tools">
+          {c.can_delete && (
+            <button type="button" className="tiny-button" onClick={remove}>
+              삭제
+            </button>
+          )}
+          {!mine && <ReportButton target={{ kind: 'comment', id: c.id }} />}
+        </div>
         <ErrorBox message={error} />
       </div>
     </li>

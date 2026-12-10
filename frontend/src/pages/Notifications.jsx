@@ -30,7 +30,20 @@ export default function Notifications() {
       {data && data.items.length > 0 && (
         <div className="card-list">
           {data.items.map((n) =>
-            n.type === 'assignment' ? (
+            n.type === 'report' ? (
+              <Link key={`r-${n.id}`} to={`/community/${n.group_id}/reports`} className={`card notice-row ${n.unread ? 'is-new' : ''}`}>
+                <span className="row-between">
+                  <strong className="small">
+                    새 신고<span className="muted"> · {n.target_kind === 'post' ? '글' : '댓글'}</span>
+                  </strong>
+                  {n.unread && <span className="badge badge-new">처리 전</span>}
+                </span>
+                <span className="small">{n.body}</span>
+                <span className="tiny muted">
+                  {n.group_name} · {timeAgo(n.created_at)}
+                </span>
+              </Link>
+            ) : n.type === 'assignment' ? (
               <Link key={`a-${n.id}`} to="/assignments" className={`card notice-row ${n.unread ? 'is-new' : ''}`}>
                 <span className="row-between">
                   <strong className="small">

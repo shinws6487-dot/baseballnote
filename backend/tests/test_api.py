@@ -43,7 +43,7 @@ def test_signup_validation():
     assert r.status_code == 400
     u = signup(c)
     dup = new_client().post("/api/auth/signup",
-                            json={"username": u["username"], "nickname": "다른", "password": "password123"})
+                            json={"username": u["username"], "nickname": "다른", "password": "password123", "agree_privacy": True})
     assert dup.status_code == 409
 
 

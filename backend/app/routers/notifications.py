@@ -1,4 +1,7 @@
-"""새 댓글·새 과제 알림.
+"""새 댓글·새 과제·새 신고 알림.
+
+알려 주는 신고: 내가 팀장인 팀에 들어온, 아직 처리 안 한 신고 (신고한 사람은 안 알려 줘요)
+내가 차단한 사람의 댓글은 알리지 않아요.
 
 알려 주는 과제: 내가 팀원으로 있는 팀에서 코치가 나에게 낸 과제
 알려 주는 댓글: 내가 팀원으로 있는 팀에서
@@ -14,9 +17,9 @@ from datetime import datetime, timezone
 from fastapi import APIRouter, Depends
 from sqlmodel import Session, select
 
-from ..access import my_group_ids
+from ..access import blocked_ids, my_group_ids
 from ..db import get_session
-from ..models import Assignment, Comment, Group, Post, User, now_utc
+from ..models import Assignment, Comment, Group, Membership, Post, Report, User, now_utc
 from ..security import current_user
 from ..serializers import iso
 
@@ -41,14 +44,16 @@ def _related_comments(db: Session, user: User) -> list[tuple[Comment, Post, str]
     post_ids = my_posts | talked_in
     if not post_ids:
         return []
-    rows = db.exec(
-        select(Comment, Post)
-        .join(Post, Comment.post_id == Post.id)
-        .where(Comment.post_id.in_(post_ids), Comment.author_id != user.id,
-               Post.group_id.in_(groups))          # 내가 지금 팀원인 팀의 글만
-        .order_by(Comment.created_at.desc(), Comment.id.desc())
-        .limit(MAX_ITEMS)
-    ).all()
+    q = (select(Comment, Post)
+         .join(Post, Comment.post_id == Post.id)
+         .where(Comment.post_id.in_(post_ids), Comment.author_id != user.id,
+                Post.group_id.in_(groups))          # 내가 지금 팀원인 팀의 글만
+         .order_by(Comment.created_at.desc(), Comment.id.desc())
+         .limit(MAX_ITEMS))
+    hidden = blocked_ids(db, user)
+    if hidden:
+        q = q.where(Comment.author_id.not_in(hidden))   # 내가 차단한 사람 댓글은 알리지 않아요
+    rows = db.exec(q).all()
     return [(c, p, "my_post" if p.id in my_posts else "commented") for c, p in rows]
 
 
@@ -96,6 +101,27 @@ def list_notifications(user: User = Depends(current_user), db: Session = Depends
                 "due_date": a.due_date.isoformat() if a.due_date else None,
                 "done": a.done_at is not None,
                 "created_at": iso(a.created_at),
+                "unread": is_new,
+            })
+
+    # 내가 팀장인 팀의 처리 전 신고
+    owned = db.exec(select(Membership.group_id).where(Membership.user_id == user.id,
+                                                      Membership.role == "owner")).all()
+    if owned:
+        reports = db.exec(select(Report).where(Report.group_id.in_(owned), Report.status == "open")
+                          .order_by(Report.created_at.desc()).limit(MAX_ITEMS)).all()
+        for r in reports:
+            is_new = seen is None or _aware(r.created_at) > seen
+            unread += is_new
+            group = db.get(Group, r.group_id)
+            items.append({
+                "type": "report",
+                "id": r.id,
+                "group_id": r.group_id,
+                "group_name": group.name if group else "",
+                "body": r.excerpt,
+                "target_kind": r.target_kind,
+                "created_at": iso(r.created_at),
                 "unread": is_new,
             })
 

@@ -454,3 +454,61 @@ button:focus-visible, a:focus-visible, select:focus-visible, input:focus-visible
 .ai-card .chips .chip { text-align: left; }
 .ai-notes { margin: 0 0 6px; padding: 8px 10px; border-radius: 10px; background: var(--brand-soft); font-size: 13px; line-height: 1.5; }
 .ai-notes ul { margin: 4px 0 0; padding-left: 16px; }
+
+/* ---------- 내 계정 · 개인정보 처리방침 ---------- */
+.consent { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border-radius: 12px; background: var(--ground); border: 1px solid var(--line); }
+.consent p { line-height: 1.6; }
+.account-card { display: flex; flex-direction: column; gap: 12px; }
+.account-card h2 { font-size: 16px; font-weight: 800; }
+.account-card .grid-2 a { text-decoration: none; color: inherit; }
+.danger-card { border-color: #f1b8b2; }
+.delete-list { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; line-height: 1.6; }
+.privacy-section { display: flex; flex-direction: column; gap: 8px; }
+.privacy-section h2 { font-size: 15px; font-weight: 800; }
+.privacy-section ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; font-size: 14px; line-height: 1.65; }
+
+/* ---------- 결과 화면: 메모·컨디션 고치기 ---------- */
+.record-note { display: flex; align-items: center; gap: 12px; padding: 12px 16px; }
+.record-note-text { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.record-note-form { display: flex; flex-direction: column; gap: 12px; }
+.record-note-save { padding: 0 24px; }
+
+/* ---------- 신고 · 차단 ---------- */
+.report-box { display: flex; flex-direction: column; gap: 8px; width: 100%; padding: 12px; border-radius: 12px; background: var(--ground); border: 1px solid var(--line); }
+.report-detail { height: 40px; border-radius: 10px; border: 1px solid var(--line-strong); background: var(--card); padding: 0 12px; }
+.comment-tools { display: flex; flex-wrap: wrap; gap: 6px; align-items: flex-start; }
+.post-actions { flex-wrap: wrap; }
+.report-cta { border-color: #f1b8b2; }
+.report-row { display: flex; flex-direction: column; gap: 8px; }
+.report-excerpt { margin: 0; padding: 8px 12px; border-left: 3px solid var(--line-strong); background: var(--ground); border-radius: 0 8px 8px 0; word-break: break-word; }
+.blocked-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.notice-box { background: var(--orange-soft); color: var(--orange-text); border-color: transparent; }
+
+/* ---------- 누적 투구 수 ---------- */
+.workload-summary { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.workload-summary .stat { display: flex; flex-direction: column; gap: 4px; padding: 12px; min-width: 0; }
+.stat-number { font-family: var(--font-display); font-size: 22px; font-weight: 400; line-height: 1.2; }
+.day-bars { display: grid; grid-template-columns: repeat(28, 1fr); gap: 2px; height: 120px; align-items: end; margin-bottom: 6px; }
+.day-bar { height: 100%; display: flex; align-items: flex-end; justify-content: center; border-radius: 3px; }
+.day-bar.is-today { background: var(--brand-soft); }
+.bar-fill { width: 100%; border-radius: 3px 3px 0 0; background: var(--brand); }
+.bar-fill.from-video { background: var(--brand); opacity: 0.45; }
+.bar-unknown { width: 100%; border-bottom: 2px dotted var(--line-strong); }
+.bar-rest { font-size: 9px; color: var(--muted); writing-mode: vertical-rl; padding-bottom: 2px; }
+.legend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin-top: 6px; }
+.legend-dot { display: inline-block; width: 10px; height: 10px; border-radius: 2px; background: var(--brand); }
+.legend-dot.from-video { opacity: 0.45; }
+.legend-line { display: inline-block; width: 14px; border-bottom: 2px dotted var(--line-strong); }
+.date-input { height: 44px; border-radius: 12px; border: 1px solid var(--line-strong); background: var(--card); padding: 0 10px; }
+
+/* ---------- 코치용 팀 한눈에 보기 ---------- */
+.overview-row { display: flex; flex-direction: column; gap: 10px; }
+.overview-head { display: flex; align-items: center; gap: 8px; }
+.overview-shared { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 10px 12px; border-radius: 10px; background: var(--ground); color: inherit; text-decoration: none; }
+.overview-checks { margin: 0; padding-left: 16px; color: var(--orange-text); line-height: 1.6; }
+.overview-facts { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; color: var(--muted); }
+.overdue { color: #b42318; }
+/* 목록(ul)으로 만든 카드 묶음: 브라우저 기본 들여쓰기·점 없애기 */
+ul.card-list { list-style: none; margin: 0; padding: 0; }
+/* 누를 수 없는 위험 버튼은 흐리게 (이유를 고르기 전의 '신고하기', 비밀번호 전의 '탈퇴') */
+.danger-button:disabled { opacity: 0.45; cursor: not-allowed; }

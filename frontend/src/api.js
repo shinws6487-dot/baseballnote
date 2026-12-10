@@ -32,9 +32,21 @@ async function request(path, { method = 'GET', json, ...rest } = {}) {
 // ----- 로그인 -----
 export const me = () => request('/api/auth/me')
 export const login = (username, password) => request('/api/auth/login', { method: 'POST', json: { username, password } })
-export const signup = (username, nickname, password) =>
-  request('/api/auth/signup', { method: 'POST', json: { username, nickname, password } })
+// agreePrivacy: 개인정보 처리방침 동의 체크 (서버가 동의 없이는 가입을 막아요)
+export const signup = (username, nickname, password, agreePrivacy) =>
+  request('/api/auth/signup', { method: 'POST', json: { username, nickname, password, agree_privacy: agreePrivacy } })
 export const logout = () => request('/api/auth/logout', { method: 'POST' })
+
+// ----- 내 계정 -----
+export const getAccount = () => request('/api/account')
+export const changeNickname = (nickname) => request('/api/account/nickname', { method: 'PATCH', json: { nickname } })
+export const changePassword = (currentPassword, newPassword) =>
+  request('/api/account/password', {
+    method: 'POST',
+    json: { current_password: currentPassword, new_password: newPassword },
+  })
+// 회원 탈퇴: 비밀번호를 한 번 더 받아요. 되돌릴 수 없어요.
+export const deleteAccount = (password) => request('/api/account/delete', { method: 'POST', json: { password } })
 
 // ----- 내 분석 (투구·타격) -----
 // filters: { kind: 'pitch' | 'bat', q: '검색어' } — 서버가 메모·구종에서 검색어를 찾아요 (수업 21강 검색 API)
@@ -54,6 +66,8 @@ export const aiChat = ({ question, analysisId = null, history = [] }) =>
 // 내 완료 기록 CSV 파일 주소 (링크로 열면 로그인 쿠키가 같이 가서 바로 내려받아져요)
 export const exportCsvUrl = (kind) => `/api/analyses/export.csv?kind=${kind}`
 export const getAnalysis = (id) => request(`/api/analyses/${id}`)
+// 메모·컨디션 고치기: { memo, pitch_count, fatigue, pain } 중 바꿀 것만. 새 결과(피드백 포함)를 돌려줘요.
+export const editAnalysis = (id, changes) => request(`/api/analyses/${id}`, { method: 'PATCH', json: changes })
 export const deleteAnalysis = (id) => request(`/api/analyses/${id}`, { method: 'DELETE' })
 export const getComparison = (before, after) => request(`/api/compare?before=${before}&after=${after}`)
 
@@ -103,6 +117,9 @@ export const joinGroup = (inviteCode) => request('/api/groups/join', { method: '
 export const getGroup = (id) => request(`/api/groups/${id}`)
 export const deleteGroup = (id) => request(`/api/groups/${id}`, { method: 'DELETE' })
 export const resetInviteCode = (id) => request(`/api/groups/${id}/invite-code`, { method: 'POST' })
+// 팀장 넘기기: 나는 코치가 되고, 고른 팀원이 팀장이 돼요
+export const transferOwner = (groupId, userId) =>
+  request(`/api/groups/${groupId}/owner`, { method: 'POST', json: { user_id: userId } })
 export const setMemberRole = (groupId, userId, role) =>
   request(`/api/groups/${groupId}/members/${userId}`, { method: 'PATCH', json: { role } })
 export const removeMember = (groupId, userId) =>
@@ -121,6 +138,8 @@ export const addComment = (postId, body, moment) =>
 export const deleteComment = (id) => request(`/api/comments/${id}`, { method: 'DELETE' })
 
 // ----- 코치 과제 -----
+// 코치용 팀 한눈에 보기 (팀장·코치만, 이 팀에 공유한 기록·과제만)
+export const getTeamOverview = (groupId) => request(`/api/groups/${groupId}/overview`)
 export const listGroupAssignments = (groupId) => request(`/api/groups/${groupId}/assignments`)
 export const createAssignment = (groupId, { title, body, dueDate, assigneeIds }) =>
   request(`/api/groups/${groupId}/assignments`, {
@@ -136,3 +155,25 @@ export const undoAssignment = (id) => request(`/api/assignments/${id}/undo`, { m
 // ----- 새 댓글 알림 -----
 export const getNotifications = () => request('/api/notifications')
 export const markNotificationsRead = () => request('/api/notifications/read', { method: 'POST' })
+
+// ----- 신고 · 차단 -----
+// reason: spam 도배·광고 / abuse 욕설·괴롭힘 / privacy 개인정보 노출 / other 기타
+export const reportPost = (postId, reason, detail = '') =>
+  request(`/api/posts/${postId}/report`, { method: 'POST', json: { reason, detail } })
+export const reportComment = (commentId, reason, detail = '') =>
+  request(`/api/comments/${commentId}/report`, { method: 'POST', json: { reason, detail } })
+// 팀장만: status = 'open' 처리 전 / 'done' 처리함
+export const listReports = (groupId, status = 'open') => request(`/api/groups/${groupId}/reports?status=${status}`)
+// action: 'dismiss' 문제없음 / 'remove' 내용 삭제
+export const resolveReport = (reportId, action) =>
+  request(`/api/reports/${reportId}/resolve`, { method: 'POST', json: { action } })
+export const listBlocks = () => request('/api/blocks')
+export const blockUser = (userId) => request('/api/blocks', { method: 'POST', json: { user_id: userId } })
+export const unblockUser = (userId) => request(`/api/blocks/${userId}`, { method: 'DELETE' })
+
+// ----- 누적 투구 수 (최근 28일, 내 기록만) -----
+export const getWorkload = () => request('/api/workload')
+// day: 'YYYY-MM-DD' (한국 날짜), pitches: 0 이면 쉰 날
+export const setPitchDay = (day, pitches, note = '') =>
+  request(`/api/workload/${day}`, { method: 'PUT', json: { pitches, note } })
+export const clearPitchDay = (day) => request(`/api/workload/${day}`, { method: 'DELETE' })

@@ -8,7 +8,7 @@ from __future__ import annotations
 from fastapi import HTTPException
 from sqlmodel import Session, select
 
-from .models import Analysis, Group, Membership, Post, User
+from .models import Analysis, Block, Group, Membership, Post, User
 
 
 def membership(db: Session, group_id: int, user_id: int) -> Membership | None:
@@ -68,3 +68,15 @@ def require_own_analysis(db: Session, analysis_id: int, user: User) -> Analysis:
     if a is None or a.user_id != user.id:
         raise HTTPException(404, "분석 기록을 찾을 수 없어요.")
     return a
+
+
+def blocked_ids(db: Session, user: User) -> set[int]:
+    """내가 차단한 사람들. 팀 피드·댓글·알림에서 이 사람들의 글을 빼고 보여 줘요."""
+    return set(db.exec(select(Block.blocked_id).where(Block.blocker_id == user.id)).all())
+
+
+def shares_group(db: Session, a_id: int, b_id: int) -> bool:
+    """두 사람이 지금 같은 팀에 있는지 (차단은 같은 팀 사람만 할 수 있어요)."""
+    mine = select(Membership.group_id).where(Membership.user_id == a_id)
+    return db.exec(select(Membership).where(Membership.user_id == b_id,
+                                            Membership.group_id.in_(mine))).first() is not None

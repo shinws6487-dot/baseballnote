@@ -13,7 +13,7 @@ const STATUS = {
 }
 
 export default function Home() {
-  const { user, logout } = useAuth()
+  const { user } = useAuth()
   const [items, setItems] = useState(null)
   const [latest, setLatest] = useState(null) // 가장 최근 완료 기록 (이전 기록 정보 포함)
   const [error, setError] = useState('')
@@ -47,9 +47,10 @@ export default function Home() {
         <BallSeam className="hero-ball" />
         <div className="hero-top">
           <span className="hero-greet">{user.nickname}님, 오늘도 한 구씩</span>
-          <button type="button" className="text-button hero-logout" onClick={logout}>
-            로그아웃
-          </button>
+          {/* 로그아웃·닉네임·비밀번호·탈퇴는 '내 계정' 화면에 모았어요 */}
+          <Link to="/account" className="text-button hero-logout">
+            내 계정
+          </Link>
         </div>
         <h1>내 야구 노트</h1>
         <Link to="/upload" className="hero-cta">
@@ -81,6 +82,14 @@ export default function Home() {
       )}
 
       {latest && <ChangeSummary latest={latest} />}
+
+      <Link to="/workload" className="card row-card">
+        <span className="row-text">
+          <strong>투구 수</strong>
+          <span className="muted small">최근 4주 동안 하루에 몇 개 던졌는지, 마지막으로 던진 날을 모아 봐요</span>
+        </span>
+        <ChevronRight />
+      </Link>
 
       <Link to="/ai" className="card row-card">
         <span className="ai-badge" aria-hidden="true">AI</span>

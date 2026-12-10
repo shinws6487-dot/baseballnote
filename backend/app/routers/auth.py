@@ -1,4 +1,6 @@
-"""회원가입 · 로그인 · 로그아웃 · 내 정보.
+"""회원가입 · 로그인 · 로그아웃 · 내 정보. (닉네임·비밀번호 바꾸기, 탈퇴는 account.py)
+
+회원가입은 개인정보 처리방침 동의(agree_privacy)가 있어야 해요. 동의한 시각을 User 에 적어 둬요.
 
 무작위 대입을 막는 횟수 제한 (서버 메모리에 세요. 서버를 다시 켜면 처음부터 세요)
 - 로그인: 틀린 횟수를 세 가지로 세요. 맞으면 안 세요.
@@ -16,7 +18,7 @@ from pydantic import BaseModel
 from sqlmodel import Session, select
 
 from ..db import get_session
-from ..models import User
+from ..models import User, now_utc
 from ..ratelimit import FailureLimiter, client_ip_key
 from ..security import current_user, end_session, hash_password, start_session, verify_password
 from ..serializers import user_out
@@ -58,6 +60,7 @@ class SignupIn(BaseModel):
     username: str
     nickname: str
     password: str
+    agree_privacy: bool = False   # 개인정보 처리방침 동의 (화면의 체크 상자)
 
 
 class LoginIn(BaseModel):
@@ -75,6 +78,8 @@ def signup(body: SignupIn, request: Request, response: Response, db: Session = D
         raise HTTPException(400, "닉네임은 2~12자로 정해 주세요.")
     if len(body.password) < 8:
         raise HTTPException(400, "비밀번호는 8자 이상이에요.")
+    if not body.agree_privacy:
+        raise HTTPException(400, "개인정보 처리방침에 동의해야 가입할 수 있어요.")
 
     # 계정을 계속 새로 만들어 제한을 피하지 못하게, 같은 IP 의 가입 수를 세요 (입력 오류는 안 세요).
     ip_key = _ip_key(request)
@@ -84,7 +89,8 @@ def signup(body: SignupIn, request: Request, response: Response, db: Session = D
         _forgive(reserved)
         raise HTTPException(409, "이미 쓰고 있는 아이디예요.")
 
-    user = User(username=username, nickname=nickname, password_hash=hash_password(body.password))
+    user = User(username=username, nickname=nickname, password_hash=hash_password(body.password),
+                privacy_agreed_at=now_utc())
     db.add(user)
     db.commit()
     db.refresh(user)
