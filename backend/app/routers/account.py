@@ -25,6 +25,7 @@ from pydantic import BaseModel
 from sqlmodel import Session, func, or_, select
 
 from ..config import SESSION_COOKIE
+from ..names import has_invisible
 from ..db import get_session
 from ..models import (Analysis, Assignment, AuthSession, Block, Comment, Group, Membership, Post, PostLike,
                       PitchDay, Report, User)
@@ -100,6 +101,8 @@ def change_nickname(body: NicknameIn, user: User = Depends(current_user), db: Se
     nickname = body.nickname.strip()
     if not 2 <= len(nickname) <= 12:
         raise HTTPException(400, "닉네임은 2~12자로 정해 주세요.")
+    if has_invisible(nickname):
+        raise HTTPException(400, "닉네임에 보이지 않는 글자는 쓸 수 없어요.")
     # 같은 팀에 같은 닉네임이 있으면 막아요 (코치 이름을 흉내 내지 못하게)
     for m in db.exec(select(Membership).where(Membership.user_id == user.id)).all():
         if nickname_taken(db, m.group_id, nickname, except_user_id=user.id):

@@ -247,3 +247,23 @@ def test_delete_account_removes_my_words_from_report_history():
 
     assert reporter.post("/api/account/delete", json={"password": "password123"}).status_code == 204
     assert owner.get(f"/api/groups/{g['id']}/reports").json()[0]["detail"] == ""
+
+
+def test_lookalike_nicknames_are_the_same_name():
+    """보이지 않는 글자·전각 글자로 같은 팀 사람 이름을 흉내 낼 수 없어요 (app/names.py)."""
+    import unicodedata
+
+    from app.names import canonical_nickname
+    assert canonical_nickname("Ｋim 코치") == canonical_nickname("kim코치")           # 전각 → 반각, 빈칸·대소문자
+    assert canonical_nickname(unicodedata.normalize("NFD", "김코치")) == canonical_nickname("김코치")   # 자모로 나뉜 한글도 같게
+    coach, player = new_client(), new_client()
+    signup(coach, "Kim코치")
+    signup(player, "선수")
+    g = coach.post("/api/groups", json={"name": "흉내팀", "kind": "club"}).json()
+    player.post("/api/groups/join", json={"invite_code": g["invite_code"]})
+    assert player.patch("/api/account/nickname", json={"nickname": "Ｋｉｍ코치"}).status_code == 400
+    # 폭 없는 공백(U+200B) 같은 보이지 않는 글자는 닉네임에 아예 못 써요
+    assert player.patch("/api/account/nickname", json={"nickname": "Kim​코치"}).status_code == 400
+    r = new_client().post("/api/auth/signup", json={"username": "invis01", "nickname": "김‍코치",
+                                                    "password": "password123", "agree_privacy": True})
+    assert r.status_code == 400

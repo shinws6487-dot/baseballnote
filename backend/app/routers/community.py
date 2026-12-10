@@ -23,6 +23,7 @@ from ..analysis import MOMENT_KEYS
 from ..batting import SWING_MOMENT_KEYS
 from ..db import get_session
 from ..models import Analysis, Assignment, Comment, Group, Membership, Post, PostLike, Report, User
+from ..names import canonical_nickname
 from ..ratelimit import FailureLimiter, client_ip_key
 from ..security import current_user
 from ..serializers import analysis_detail, frame_url, iso, user_out
@@ -108,12 +109,13 @@ def group_out(db: Session, g: Group, my_role: str) -> dict:
 
 
 def nickname_taken(db: Session, group_id: int, nickname: str, except_user_id: int | None = None) -> bool:
-    """이 팀에 같은 닉네임(대소문자·앞뒤 빈칸 무시)을 쓰는 다른 사람이 있는지.
+    """이 팀에 같은 닉네임을 쓰는 다른 사람이 있는지. 빈칸·대소문자·보이지 않는 글자·모양만 다른 글자는
+    무시하고 '표준 모양'(names.canonical_nickname)으로 비교해요.
     같은 팀에 '코치님'이 둘이면 누가 진짜 코치인지 헷갈리고, 흉내 내기에 쓰일 수 있어서 막아요."""
-    want = nickname.strip().casefold()
+    want = canonical_nickname(nickname)
     rows = db.exec(select(User.id, User.nickname).join(Membership, Membership.user_id == User.id)
                    .where(Membership.group_id == group_id)).all()
-    return any(uid != except_user_id and name.strip().casefold() == want for uid, name in rows)
+    return any(uid != except_user_id and canonical_nickname(name) == want for uid, name in rows)
 
 
 def _forget_report_target(db: Session, post_id: int | None = None, comment_id: int | None = None) -> None:

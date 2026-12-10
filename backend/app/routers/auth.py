@@ -19,6 +19,7 @@ from sqlmodel import Session, select
 
 from ..db import get_session
 from ..models import User, now_utc
+from ..names import has_invisible
 from ..ratelimit import FailureLimiter, client_ip_key
 from ..security import current_user, end_session, hash_password, start_session, verify_password
 from ..serializers import user_out
@@ -76,6 +77,8 @@ def signup(body: SignupIn, request: Request, response: Response, db: Session = D
         raise HTTPException(400, "아이디는 영어 소문자, 숫자, _ 로 4~20자예요.")
     if not 2 <= len(nickname) <= 12:
         raise HTTPException(400, "닉네임은 2~12자로 정해 주세요.")
+    if has_invisible(nickname):                 # 보이지 않는 글자로 다른 사람 이름 흉내 내기 막기 (names.py)
+        raise HTTPException(400, "닉네임에 보이지 않는 글자는 쓸 수 없어요.")
     if len(body.password) < 8:
         raise HTTPException(400, "비밀번호는 8자 이상이에요.")
     if not body.agree_privacy:
