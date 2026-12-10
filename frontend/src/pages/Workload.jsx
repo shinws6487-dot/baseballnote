@@ -56,9 +56,14 @@ function Summary({ data }) {
         </span>
       </div>
       <div className="card stat">
-        <span className="muted tiny">그 전 3주 (주당 평균)</span>
-        <strong className="stat-number">{data.prev3_week_avg ?? '—'}{data.prev3_week_avg != null ? '구' : ''}</strong>
-        <span className="muted tiny">4주 합계 {data.sum28}구</span>
+        {/* 그 전 기간에 기록이 1주 이상 쌓여야 평균을 보여 줘요 (모르는 날을 0으로 치지 않으려고) */}
+        <span className="muted tiny">
+          {data.prev_week_avg != null ? `그 전 ${Math.round(data.prev_span_days / 7)}주 (주당 평균)` : '그 전 주당 평균'}
+        </span>
+        <strong className="stat-number">{data.prev_week_avg != null ? `${data.prev_week_avg}구` : '—'}</strong>
+        <span className="muted tiny">
+          {data.prev_week_avg != null ? `4주 합계 ${data.sum28}구` : '기록이 1주 넘게 쌓이면 보여요'}
+        </span>
       </div>
       <div className="card stat">
         <span className="muted tiny">마지막으로 던진 날</span>
@@ -97,7 +102,7 @@ function DayBars({ days, today }) {
       </div>
       <p className="tiny muted legend">
         <span className="legend-dot" /> 직접 적은 수 <span className="legend-dot from-video" /> 영상의 &lsquo;몇 번째 공&rsquo;으로
-        짐작 <span className="legend-line" /> 기록 없음
+        짐작 (촬영한 날 기준) <span className="legend-line" /> 기록 없음
       </p>
     </section>
   )

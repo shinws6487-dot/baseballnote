@@ -8,7 +8,7 @@ import { Avatar, ErrorBox, Loading, PageHeader, RoleBadge } from '../components/
 import { CommentIcon } from '../components/Icons.jsx'
 import { LikeButton, PostAuthor } from '../components/PostCard.jsx'
 import ReportButton from '../components/ReportButton.jsx'
-import { formatDate, handLabel, momentLabel, momentsFor, pitchLabel, timeAgo } from '../format.js'
+import { conditionLabel, formatDate, handLabel, momentLabel, momentsFor, pitchLabel, timeAgo } from '../format.js'
 
 // 게시글 하나: 공유한 투구·타격 영상(장면·지표) + 댓글. 댓글은 특정 장면을 골라서 달 수 있어요.
 export default function PostDetail() {
@@ -68,6 +68,13 @@ export default function PostDetail() {
               <p className="small strong">
                 {formatDate(a.created_at)} · {pitchLabel(a)} · {handLabel(a.hand, a.kind)}
               </p>
+              {/* 컨디션은 글쓴이가 '같이 보여 주기'를 골랐을 때만 팀원에게 와요 (서버가 걸러 줘요) */}
+              {post.share_condition && conditionLabel(a.condition) && (
+                <p className="small muted">컨디션: {conditionLabel(a.condition)}</p>
+              )}
+              {!post.share_condition && post.author.id === user.id && conditionLabel(a.condition) && (
+                <p className="tiny muted">내 컨디션({conditionLabel(a.condition)})은 팀원에게 보이지 않아요.</p>
+              )}
               <AnalysisViewer analysis={a} moment={moment} onMomentChange={setMoment} />
             </div>
             <div className="split-side">

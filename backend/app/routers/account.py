@@ -7,6 +7,7 @@
 - 내 분석 기록 + 서버에 있는 원본 영상·장면 이미지 파일
 - 내가 쓴 글·댓글·좋아요, 내가 낸 과제·받은 과제, 팀원 자격, 로그인 세션, 차단 기록, 직접 적은 투구 수
 - 신고 기록은 팀장의 처리 내역이라 남기고, 나와의 연결(신고한 사람·신고된 사람)만 끊어요.
+  신고할 때 복사해 둔 내 글 앞부분(excerpt)과 내가 덧붙인 말(detail)은 지워요.
 - 나 혼자 있는 팀은 팀째로 지워요.
   다른 팀원이 있는 팀의 팀장이면 탈퇴를 막아요 → 먼저 '팀장 넘기기'(community.py)를 해 달라고 알려요.
   (팀장이 사라지면 남은 팀원이 팀을 관리할 수 없어서예요)
@@ -31,11 +32,12 @@ from ..ratelimit import FailureLimiter
 from ..security import current_user, hash_password, verify_password
 from ..serializers import iso
 from .analyses import delete_files, remove_analysis
-from .community import _delete_comment, _delete_post, leave_group, remove_group
+from .community import _delete_comment, _delete_post, leave_group, nickname_taken, remove_group
 
 router = APIRouter(prefix="/api/account", tags=["account"])
 
 PASSWORD_CHECK_LIMIT = FailureLimiter(max_failures=10, window_seconds=15 * 60)   # 계정마다
+REMOVED_EXCERPT = "(탈퇴한 사람의 글이라 내용을 지웠어요)"
 
 
 class NicknameIn(BaseModel):
@@ -98,6 +100,11 @@ def change_nickname(body: NicknameIn, user: User = Depends(current_user), db: Se
     nickname = body.nickname.strip()
     if not 2 <= len(nickname) <= 12:
         raise HTTPException(400, "닉네임은 2~12자로 정해 주세요.")
+    # 같은 팀에 같은 닉네임이 있으면 막아요 (코치 이름을 흉내 내지 못하게)
+    for m in db.exec(select(Membership).where(Membership.user_id == user.id)).all():
+        if nickname_taken(db, m.group_id, nickname, except_user_id=user.id):
+            g = db.get(Group, m.group_id)
+            raise HTTPException(400, f"'{g.name}' 팀에 같은 닉네임이 있어요. 다른 닉네임으로 정해 주세요.")
     user.nickname = nickname
     db.add(user)
     db.commit()
@@ -165,8 +172,11 @@ def delete_account(body: DeleteIn, response: Response, user: User = Depends(curr
                                               Report.target_user_id == user.id))).all():
         if r.reporter_id == user.id:
             r.reporter_id = None
+            r.detail = ""                      # 신고하며 덧붙인 말도 내가 쓴 글이라 지워요
         if r.target_user_id == user.id:
             r.target_user_id = None
+            # 신고할 때 복사해 둔 '내 글 앞부분'도 지워요 (처리방침: 탈퇴하면 글이 바로 지워져요)
+            r.excerpt = REMOVED_EXCERPT
         db.add(r)
     db.flush()
 

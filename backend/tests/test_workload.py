@@ -42,7 +42,7 @@ def test_empty_workload_is_unknown_not_zero():
     assert len(body["days"]) == WINDOW and body["days"][-1]["date"] == body["today"]
     assert all(d["pitches"] is None for d in body["days"])          # 안 적은 날은 '모름'
     assert body["sum7"] == 0 and body["known_days7"] == 0 and body["last_throw"] is None
-    assert body["prev3_week_avg"] is None
+    assert body["prev_week_avg"] is None
 
 
 def test_video_counts_then_log_wins_then_summary(video):
@@ -61,11 +61,16 @@ def test_video_counts_then_log_wins_then_summary(video):
     _put(c, 3, 30)
     _put(c, 10, 51)
     body = c.get("/api/workload").json()
+    # 그 전 기간 기록이 10일 전(4일 치)뿐이면 1주가 안 돼서 평균을 안 보여 줘요 (3주로 나누면 너무 작아져요)
+    assert body["prev_week_avg"] is None and body["prev_span_days"] == 4
+    _put(c, 20, 41)
+    body = c.get("/api/workload").json()
     d = _days(body)
     assert d[_day(0)]["pitches"] == 80 and d[_day(0)]["source"] == "log" and d[_day(0)]["video_count"] == 3
     assert body["sum7"] == 140 and body["throw_days7"] == 3 and body["known_days7"] == 4
-    assert body["prev3_week_avg"] == 17                             # 51 ÷ 3주
-    assert body["sum28"] == 191
+    assert body["prev_span_days"] == 14                             # 20일 전 ~ 8일 전 = 2주
+    assert body["prev_week_avg"] == 46                              # (51 + 41) ÷ 2주
+    assert body["sum28"] == 232
     assert body["last_throw"] == _day(0) and body["days_since_last"] == 0
     assert body["streak"] == 1                                      # 어제 쉬어서 연속은 1일
 
@@ -73,6 +78,22 @@ def test_video_counts_then_log_wins_then_summary(video):
     assert _days(c.get("/api/workload").json())[_day(0)]["pitches"] == 70
     assert c.delete(f"/api/workload/{_day(0)}").status_code == 204  # 지우면 다시 영상으로 짐작
     assert _days(c.get("/api/workload").json())[_day(0)]["pitches"] == 65
+
+
+def test_recorded_on_counts_the_day_it_was_filmed(video):
+    """어제 찍은 영상을 오늘 올리면 어제 던진 공으로 세요."""
+    c = new_client()
+    signup(c)
+    aid = upload(c, video, pitch_count="40", recorded_on=_day(1)).json()["id"]
+    d = _days(c.get("/api/workload").json())
+    assert d[_day(1)]["pitches"] == 40 and d[_day(0)]["pitches"] is None
+    assert c.get(f"/api/analyses/{aid}").json()["recorded_on"] == _day(1)
+    # 나중에 촬영일을 고칠 수도 있어요
+    assert c.patch(f"/api/analyses/{aid}", json={"recorded_on": _day(2)}).status_code == 200
+    assert _days(c.get("/api/workload").json())[_day(2)]["pitches"] == 40
+    # 앞으로의 날짜·너무 오래된 날짜는 안 돼요
+    assert upload(c, video, recorded_on=_day(-1)).status_code == 400
+    assert c.patch(f"/api/analyses/{aid}", json={"recorded_on": _day(400)}).status_code == 400
 
 
 def test_validation():

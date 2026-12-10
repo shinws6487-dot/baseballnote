@@ -69,8 +69,16 @@ def test_shows_only_records_shared_in_this_team(team, video):
     row = _row(team["coach"].get(f"/api/groups/{gid}/overview").json(), team["player_id"])
     latest = row["latest_shared"]
     assert latest["analysis_id"] == shared and latest["post_id"] == post["id"]
-    assert latest["pain"] is True and row["shared_recent"] == 1
+    assert latest["pain"] is None and row["shared_recent"] == 1        # 컨디션을 공유하지 않았어요
+    assert "통증이 있다고 기록했어요" not in latest["check_titles"]
     assert row["last_activity"] is not None
+
+    # '컨디션도 같이 보여 주기'를 고르고 공유하면 통증 여부가 보여요
+    again = upload(player, video, pain="1").json()["id"]
+    player.post(f"/api/groups/{gid}/posts", json={"body": "통증도 봐 주세요", "analysis_id": again,
+                                                  "share_condition": True})
+    latest = _row(team["coach"].get(f"/api/groups/{gid}/overview").json(), team["player_id"])["latest_shared"]
+    assert latest["analysis_id"] == again and latest["pain"] is True
 
 
 def test_assignment_counts(team):
@@ -94,3 +102,54 @@ def test_assignment_counts(team):
     team["player"].post(f"/api/assignments/{first['id']}/done", json={})
     row = _row(team["coach"].get(f"/api/groups/{gid}/overview").json(), team["player_id"])
     assert (row["tasks_open"], row["tasks_done"], row["tasks_overdue"]) == (1, 1, 1)
+
+
+def test_coach_compares_two_shared_videos(team, video):
+    """코치는 한 선수가 이 팀에 공유한 영상 두 개를 나란히 비교할 수 있어요."""
+    gid, player, coach = team["g"]["id"], team["player"], team["coach"]
+    posts = []
+    for pain in ("0", "1"):
+        aid = upload(player, video, pain=pain).json()["id"]
+        posts.append(player.post(f"/api/groups/{gid}/posts", json={"body": "비교", "analysis_id": aid}).json()["id"])
+    upload(player, video)                                              # 공유 안 한 기록은 목록에 없어요
+    listing = coach.get(f"/api/groups/{gid}/members/{team['player_id']}/shared").json()
+    assert [x["post_id"] for x in listing["items"]] == posts[::-1]
+
+    r = coach.get(f"/api/groups/{gid}/compare", params={"before": posts[0], "after": posts[1]})
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["player"]["nickname"] == "선수"
+    assert body["after"]["condition"] is None                           # 컨디션은 공유하지 않았어요
+    assert all(c["title"] != "통증이 있다고 기록했어요" for c in body["comparison"]["summary"])
+    assert set(body["comparison"]["deltas"]) and body["before"]["previous"] is None
+
+    # 선수 본인은 자기 것을 비교할 수 있지만, 일반 팀원은 남의 영상을 비교할 수 없어요
+    assert player.get(f"/api/groups/{gid}/compare", params={"before": posts[0], "after": posts[1]}).status_code == 200
+    other = new_client()
+    signup(other, "옆사람")
+    other.post("/api/groups/join", json={"invite_code": team["g"]["invite_code"]})
+    assert other.get(f"/api/groups/{gid}/compare", params={"before": posts[0], "after": posts[1]}).status_code == 403
+    assert other.get(f"/api/groups/{gid}/members/{team['player_id']}/shared").status_code == 403
+    assert team["outsider"].get(f"/api/groups/{gid}/compare",
+                                params={"before": posts[0], "after": posts[1]}).status_code == 404
+
+
+def test_compare_needs_same_player_and_team(team, video):
+    gid, player, coach = team["g"]["id"], team["player"], team["coach"]
+    a1 = upload(player, video).json()["id"]
+    p1 = player.post(f"/api/groups/{gid}/posts", json={"body": "1", "analysis_id": a1}).json()["id"]
+    a2 = upload(coach, video).json()["id"]
+    p2 = coach.post(f"/api/groups/{gid}/posts", json={"body": "2", "analysis_id": a2}).json()["id"]
+    assert coach.get(f"/api/groups/{gid}/compare", params={"before": p1, "after": p2}).status_code == 400
+    other = player.post("/api/groups", json={"name": "딴팀", "kind": "club"}).json()
+    p3 = player.post(f"/api/groups/{other['id']}/posts", json={"body": "3", "analysis_id": a1}).json()["id"]
+    assert coach.get(f"/api/groups/{gid}/compare", params={"before": p1, "after": p3}).status_code == 404
+
+
+def test_same_video_shared_twice_is_listed_once(team, video):
+    gid, player, coach = team["g"]["id"], team["player"], team["coach"]
+    aid = upload(player, video).json()["id"]
+    for body in ("처음", "다시"):
+        player.post(f"/api/groups/{gid}/posts", json={"body": body, "analysis_id": aid})
+    items = coach.get(f"/api/groups/{gid}/members/{team['player_id']}/shared").json()["items"]
+    assert [x["analysis_id"] for x in items] == [aid]

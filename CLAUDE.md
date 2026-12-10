@@ -42,7 +42,8 @@ backend/app/
   routers/account.py      내 계정: 닉네임·비밀번호 바꾸기, 회원 탈퇴 (탈퇴는 내 것만 모두 지우기)
   routers/safety.py       신고(팀장이 처리, 신고자 익명)·차단(나에게만 안 보이게, 같은 팀 사람만)
   routers/workload.py     누적 투구 수 (최근 28일: 직접 적은 수 > 영상의 '몇 번째 공' > 모름)
-  routers/overview.py     코치용 팀 한눈에 보기 (팀장·코치만, 이 팀에 '공유한' 기록·과제만)
+  routers/overview.py     코치용 팀 한눈에 보기 + 한 선수의 공유 영상 두 개 비교 (팀장·코치만, 이 팀에 '공유한' 기록·과제만)
+  retention.py            원본 영상 90일 뒤 자동 정리 (서버가 켜질 때 + 6시간마다, main.py lifespan)
   routers/analyses.py     내 분석 (업로드·결과·비교·삭제)
   routers/community.py    팀·게시글·댓글·좋아요
   routers/assignments.py  코치 과제 / routers/notifications.py 새 댓글·새 과제 알림
@@ -68,7 +69,11 @@ frontend/src/
   pages/                  Home, Upload, Analyzing, Result, Compare, Trends(지표 흐름), AuthPage,
                           Community, GroupFeed, GroupMembers, NewPost, PostDetail, Notifications(새 댓글), AiPage(/ai),
                           Account(/account 내 계정), Privacy(/privacy 개인정보 처리방침 초안, 로그인 없이 열림),
-                          Workload(/workload 투구 수), TeamOverview·TeamReports(/community/:id/overview·reports)
+                          Workload(/workload 투구 수), TeamOverview·TeamReports(/community/:id/overview·reports),
+                          TeamCompare(/community/:id/compare/:userId 코치용 공유 영상 비교)
+  components/CompareView.jsx  비교 본문 (내 비교·코치용 비교가 같이 써요)
+  components/             FirstSteps(처음 안내), PendingUploads(못 올린 영상), AssignmentSubmit(결과→과제 제출), ConditionShare
+  pendingUploads.js       인터넷이 끊겨 못 올린 영상을 휴대폰 IndexedDB 에 보관
   components/AiCoach.jsx  AI 대화창 (결과 화면·팀 게시글·AI 페이지에서 같이 써요)
   components/             DeviceGate, AnalysisViewer, PostCard, CameraGuide(촬영 도우미), Common, Icons
   auth.jsx authContext.js(useAuth) api.js format.js styles.css
@@ -153,6 +158,18 @@ frontend/eslint.config.js  ESLint 설정 (npm run lint)
 - 누적 투구 수(`routers/workload.py`): 하루 투구 수 = 직접 적은 수(`PitchDay`, 0 = 쉰 날) > 그날 영상의 '몇 번째 공' 최댓값 > 모름(0으로 치지 않음).
   '몇 개까지 괜찮다'는 정답은 말하지 않고 숫자(최근 7일, 그 전 3주 주당 평균, 마지막 투구일)만 보여요. 투구 수 기록은 팀에 공유되지 않아요.
 - 코치용 팀 한눈에 보기(`routers/overview.py`): 팀장·코치만. **그 팀에 공유한 기록과 과제만** 써요 (공유 안 한 기록·투구 수는 절대 안 나와요). 점수·순위 없음.
+  공유 영상 비교(`/groups/{id}/compare`, 게시글 번호로)는 같은 선수·같은 종류만, 팀장·코치 또는 본인만.
+- **컨디션 공유(2026-12 사용자 결정)**: 팀에 공유할 때 '컨디션도 같이 보여 주기'(`Post.share_condition`, 기본 꺼짐)를 고른 경우에만
+  팀원에게 투구 수·피로·통증과 컨디션 카드(`feedback.CONDITION_CARD_TITLES`)를 보내요. 고르지 않으면 API 응답·팀 한눈에 보기·
+  팀원이 묻는 AI 에도 넘기지 않아요 (`access.can_see_condition`, `serializers.analysis_detail(show_condition=)`). 새 화면도 이 규칙을 지켜 주세요.
+- **원본 영상 보관 90일(2026-12 사용자 결정)**: `app/retention.py` 가 원본 영상만 지우고 `video_file=None`, `video_deleted_at` 을 적어요.
+  장면 사진·지표·피드백은 남아요. 기간은 `PITCH_NOTE_VIDEO_RETENTION_DAYS` (0 = 정리 안 함).
+- 과제 영상 제출(`POST /api/assignments/{id}/submit`): 내 완료 기록을 그 팀에 글로 공유하고 `Assignment.post_id` 로 연결해요.
+  글이 지워지면 `_delete_post` 가 연결만 끊어요 ('했어요'는 그대로).
+- 같은 팀 안에서는 같은 닉네임 금지 (`community.nickname_taken`, 들어올 때·닉네임 바꿀 때).
+- 촬영한 날(`Analysis.recorded_on`): 누적 투구 수는 촬영한 날로 세요 (없으면 올린 날). '그 전 주당 평균'은 기록이 있는 기간(1주 이상)으로 나눠요.
+- AI 코치 도우미는 '내' 투구 기록·일반 질문일 때 내 최근 투구 수도 참고해요 (`coach.workload_context`). 남의 공유 영상에는 안 넣어요.
+- 인터넷이 끊겨 못 올린 영상은 서버가 아니라 휴대폰 IndexedDB 에 보관 (`pendingUploads.js`), 홈에서 online 이벤트 때 자동 재업로드.
 - 기록 메모·컨디션 고치기(`PATCH /api/analyses/{id}`): 영상은 다시 분석하지 않고 피드백 카드만 다시 만들어요
   (`worker.rebuild_feedback`, 이 기록을 '지난번'으로 쓰는 다음 기록도 같이).
 - 내 기록 검색(`GET /api/analyses?q=&kind=`)과 CSV 내려받기(`/api/analyses/export.csv`)는 내 기록만 (`user_id` 조건).
@@ -161,8 +178,9 @@ frontend/eslint.config.js  ESLint 설정 (npm run lint)
 1. 실제 투구 영상으로 분석 정확도 확인·보정
 2. 만 14세 미만 회원 처리 결정(가입 제한 또는 보호자 동의 절차), 개인정보 처리방침 초안 채우기(운영자 연락처·백업 보관 기간·
    통증 정보 같은 민감정보 별도 동의 여부를 전문가 검토) (실서비스 전 필수)
-   (내 계정·탈퇴·팀장 넘기기·가입 동의·신고·차단·Alembic·투구 수·팀 한눈에 보기·메모 고치기는 완료)
-3. AI 코치 도우미가 '내 최근 투구 수'도 참고하게 하기 (지금은 기록 하나와 지난번 기록만)
+   (내 계정·탈퇴·팀장 넘기기·가입 동의·신고·차단·Alembic·투구 수·팀 한눈에 보기·메모 고치기·컨디션 공유 선택·
+   영상 90일 정리·과제 영상 제출·코치용 비교·못 올린 영상 보관·처음 안내·AI 투구 수 참고는 완료)
+3. 운영자 신고 창구 (지금은 팀장 글을 신고해도 그 팀장에게 가요)
 4. 알림을 앱 밖(휴대폰 푸시)으로도 보내기 — 지금은 앱 안 배지·목록만 (지표 흐름 그래프·새 댓글 알림은 완료)
 5. https 배포 (PWA 설치 가능하게) — 잠깐 확인은 cloudflared 임시 터널 (README 5번)
 6. AI 코치 도우미: 외부 AI 키(OpenAI 등) 연결 — 사용자가 다시 말해 줄 때 (`app/ai/llm.py` 에 같은 모양의 클래스 추가), 실제 선수·코치 피드백으로 knowledge 문서 다듬기

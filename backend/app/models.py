@@ -67,7 +67,11 @@ class Analysis(SQLModel, table=True):
     created_at: datetime = Field(default_factory=now_utc, index=True)
 
     # 업로드할 때 사용자가 입력한 정보
-    video_file: Optional[str] = None      # data/videos 안의 파일 이름
+    video_file: Optional[str] = None      # data/videos 안의 파일 이름 (오래돼서 정리하면 비워요)
+    # 원본 영상을 정리(삭제)한 시각. 장면 사진·지표·피드백은 남아요 (app/retention.py, 90일)
+    video_deleted_at: Optional[datetime] = None
+    # 촬영한 날 (한국 날짜). 어제 찍은 영상을 오늘 올리면 어제로 세요 (누적 투구 수). 비어 있으면 올린 날.
+    recorded_on: Optional[date] = None
     kind: str = "pitch"                   # "pitch" 투구, "bat" 타격
     hand: str = "R"                       # 투구: "R" 우투, "L" 좌투 / 타격: "R" 우타, "L" 좌타
     pitch_type: str = "직구"              # 투구만 (타격은 빈 칸)
@@ -133,6 +137,8 @@ class Post(SQLModel, table=True):
     author_id: int = Field(foreign_key="user.id")
     analysis_id: Optional[int] = Field(default=None, foreign_key="analysis.id")
     body: str = ""
+    # 영상의 컨디션(투구 수·피로·통증)도 팀원에게 보여 줄지. 통증은 건강 정보라 기본은 '안 보여 줌'.
+    share_condition: bool = False
     created_at: datetime = Field(default_factory=now_utc, index=True)
 
 
@@ -166,6 +172,8 @@ class Assignment(SQLModel, table=True):
     created_at: datetime = Field(default_factory=now_utc)
     done_at: Optional[datetime] = None              # 선수가 '했어요'를 누른 시각
     done_note: str = ""                             # 선수가 남긴 한마디
+    # 영상으로 제출했으면 그 게시글 (과제 화면에서 바로 찍어 올리면 팀에 공유된 글이 생겨요)
+    post_id: Optional[int] = Field(default=None, foreign_key="post.id")
 
 
 # ---------------------------------------------------------------------------

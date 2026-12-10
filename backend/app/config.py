@@ -59,6 +59,10 @@ MODEL_URL = (
     "pose_landmarker_full/float16/latest/pose_landmarker_full.task"
 )
 
+# 원본 영상 보관 기간 (일). 지나면 원본 영상만 지우고 장면 사진·지표·피드백은 남겨요 (app/retention.py).
+# 투구 영상은 몸의 움직임이 담긴 신체 정보라 오래 들고 있지 않으려고요. 0 이면 정리하지 않아요.
+VIDEO_RETENTION_DAYS = int(os.environ.get("PITCH_NOTE_VIDEO_RETENTION_DAYS", "90"))
+
 # 업로드 제한
 ALLOWED_EXTENSIONS = {".mp4", ".mov", ".m4v", ".avi", ".webm"}
 MAX_UPLOAD_MB = 200

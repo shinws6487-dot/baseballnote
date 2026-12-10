@@ -64,6 +64,7 @@ class OwnerIn(BaseModel):
 class PostIn(BaseModel):
     body: str = ""
     analysis_id: Optional[int] = None
+    share_condition: bool = False     # 영상의 컨디션(투구 수·피로·통증)도 팀원에게 보여 줄지 (기본: 안 보여 줌)
 
 
 class CommentIn(BaseModel):
@@ -106,6 +107,15 @@ def group_out(db: Session, g: Group, my_role: str) -> dict:
     }
 
 
+def nickname_taken(db: Session, group_id: int, nickname: str, except_user_id: int | None = None) -> bool:
+    """이 팀에 같은 닉네임(대소문자·앞뒤 빈칸 무시)을 쓰는 다른 사람이 있는지.
+    같은 팀에 '코치님'이 둘이면 누가 진짜 코치인지 헷갈리고, 흉내 내기에 쓰일 수 있어서 막아요."""
+    want = nickname.strip().casefold()
+    rows = db.exec(select(User.id, User.nickname).join(Membership, Membership.user_id == User.id)
+                   .where(Membership.group_id == group_id)).all()
+    return any(uid != except_user_id and name.strip().casefold() == want for uid, name in rows)
+
+
 def _forget_report_target(db: Session, post_id: int | None = None, comment_id: int | None = None) -> None:
     """지워질 글·댓글을 가리키던 신고의 연결을 끊어요 (신고 기록과 내용 앞부분 excerpt 는 남겨요).
     댓글 신고도 어느 글에 달렸는지 post_id 를 같이 적어 두어서, 글이 지워지면 그 연결도 끊어요."""
@@ -127,6 +137,10 @@ def _delete_comment(db: Session, c: Comment) -> None:
 
 def _delete_post(db: Session, post: Post) -> None:
     _forget_report_target(db, post_id=post.id)
+    # 이 글로 제출한 과제는 '제출한 글' 연결만 끊어요 ('했어요' 표시는 그대로)
+    for a in db.exec(select(Assignment).where(Assignment.post_id == post.id)).all():
+        a.post_id = None
+        db.add(a)
     for c in db.exec(select(Comment).where(Comment.post_id == post.id)).all():
         _delete_comment(db, c)
     for like in db.exec(select(PostLike).where(PostLike.post_id == post.id)).all():
@@ -154,7 +168,9 @@ def post_out(db: Session, p: Post, me: User, roles: dict[int, str], detail: bool
     a = db.get(Analysis, p.analysis_id) if p.analysis_id else None
     if a is not None and a.status == "done":
         if detail:
-            analysis = analysis_detail(a, db, include_previous=False)
+            # 컨디션은 '같이 보여 주기'를 고른 글이거나 내 기록일 때만 보여요
+            analysis = analysis_detail(a, db, include_previous=False,
+                                       show_condition=p.share_condition or a.user_id == me.id)
         else:
             moments = a.get("moments") or {}
             analysis = {
@@ -175,6 +191,7 @@ def post_out(db: Session, p: Post, me: User, roles: dict[int, str], detail: bool
         "body": p.body,
         "created_at": iso(p.created_at),
         "analysis": analysis,
+        "share_condition": p.share_condition,
         "like_count": like_count,
         "liked_by_me": liked is not None,
         "comment_count": comment_count,
@@ -263,6 +280,9 @@ def join_group(body: JoinIn, request: Request, user: User = Depends(current_user
         limiter.forgive(key)
     m = membership(db, g.id, user.id)
     if m is None:
+        if nickname_taken(db, g.id, user.nickname):
+            raise HTTPException(409, f"'{g.name}' 팀에 같은 닉네임 '{user.nickname}'이(가) 있어요. "
+                                     "내 계정에서 닉네임을 바꾼 다음 다시 들어와 주세요.")
         m = Membership(group_id=g.id, user_id=user.id, role="member")
         db.add(m)
         db.commit()
@@ -416,7 +436,8 @@ def create_post(group_id: int, body: PostIn, user: User = Depends(current_user),
             raise HTTPException(404, "공유할 분석 기록을 찾을 수 없어요.")
         if a.status != "done":
             raise HTTPException(400, "분석이 끝난 기록만 공유할 수 있어요.")
-    p = Post(group_id=group_id, author_id=user.id, analysis_id=body.analysis_id, body=text)
+    p = Post(group_id=group_id, author_id=user.id, analysis_id=body.analysis_id, body=text,
+             share_condition=body.share_condition and body.analysis_id is not None)
     db.add(p)
     db.commit()
     db.refresh(p)

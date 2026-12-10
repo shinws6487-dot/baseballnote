@@ -210,3 +210,40 @@ def test_cannot_delete_while_analysis_is_running(video):
     assert r.status_code == 409
     with Session(engine) as db:
         assert db.get(User, u["id"]) is not None
+
+
+def test_nickname_must_be_unique_within_a_team():
+    """같은 팀에 같은 닉네임이 있으면 들어오거나 바꿀 수 없어요 (코치 이름 흉내 막기)."""
+    coach, player, copycat = new_client(), new_client(), new_client()
+    signup(coach, "김코치")
+    signup(player, "선수")
+    signup(copycat, "김코치")
+    g = coach.post("/api/groups", json={"name": "이름팀", "kind": "club"}).json()
+    assert player.post("/api/groups/join", json={"invite_code": g["invite_code"]}).status_code == 200
+    r = copycat.post("/api/groups/join", json={"invite_code": g["invite_code"]})
+    assert r.status_code == 409 and "닉네임" in r.json()["detail"]
+    # 대소문자·앞뒤 빈칸만 다른 것도 같은 이름으로 봐요
+    assert player.patch("/api/account/nickname", json={"nickname": " 김코치 "}).status_code == 400
+    # 다른 팀에서는 같은 닉네임이어도 괜찮아요
+    assert copycat.patch("/api/account/nickname", json={"nickname": "김코치"}).status_code == 200
+
+
+def test_delete_account_removes_my_words_from_report_history():
+    """탈퇴하면 신고 기록에 복사해 둔 내 글 앞부분과, 내가 신고하며 쓴 말도 지워요."""
+    owner, writer, reporter = new_client(), new_client(), new_client()
+    signup(owner, "팀장")
+    signup(writer, "글쓴이")
+    signup(reporter, "신고자")
+    g = owner.post("/api/groups", json={"name": "신고기록팀", "kind": "club"}).json()
+    for c in (writer, reporter):
+        c.post("/api/groups/join", json={"invite_code": g["invite_code"]})
+    post = writer.post(f"/api/groups/{g['id']}/posts", json={"body": "지워져야 할 내 글"}).json()
+    reporter.post(f"/api/posts/{post['id']}/report", json={"reason": "spam", "detail": "신고자의 설명"})
+
+    assert writer.post("/api/account/delete", json={"password": "password123"}).status_code == 204
+    report = owner.get(f"/api/groups/{g['id']}/reports").json()[0]
+    assert "지워져야 할" not in report["excerpt"] and report["author"] == "탈퇴한 사람"
+    assert report["detail"] == "신고자의 설명"                       # 신고한 사람 글은 아직 남아요
+
+    assert reporter.post("/api/account/delete", json={"password": "password123"}).status_code == 204
+    assert owner.get(f"/api/groups/{g['id']}/reports").json()[0]["detail"] == ""

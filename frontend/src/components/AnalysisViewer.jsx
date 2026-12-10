@@ -49,6 +49,10 @@ export function AnalysisViewer({ analysis, moment, onMomentChange }) {
             {showVideo ? '장면별로 보기' : '원본 영상 보기'}
           </button>
         )}
+        {/* 올린 지 90일이 지나면 원본 영상만 정리해요 (서버 app/retention.py). 장면 사진·지표는 남아요 */}
+        {!analysis.video_url && analysis.video_deleted_at && (
+          <span className="tiny muted">원본 영상은 90일이 지나 정리했어요. 장면 사진과 지표는 그대로예요.</span>
+        )}
       </div>
     </div>
   )

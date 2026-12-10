@@ -16,21 +16,36 @@ API 문서: http://localhost:8000/docs
 - overview.py       코치용 팀 한눈에 보기 (팀에 공유한 기록·과제만)
 - ai.py             AI 코치 도우미 (Ollama + RAG)
 """
+import asyncio
+import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
+from . import retention
 from .config import BASE_DIR, DEPLOY, FRONTEND_ORIGINS, api_doc_urls
 from .db import init_db
 from .routers import account, ai, analyses, assignments, auth, community, media, notifications, overview, safety, workload
 
 
+async def _purge_videos_regularly() -> None:
+    """오래된 원본 영상 정리를 6시간마다 해요 (app/retention.py). 오류가 나도 서버는 계속 돌아요."""
+    while True:
+        try:
+            await asyncio.to_thread(retention.purge_now)   # 파일 지우기는 오래 걸릴 수 있어 다른 스레드에서
+        except Exception:                               # noqa: BLE001 (정리 실패가 서버를 멈추면 안 돼요)
+            logging.getLogger(__name__).exception("원본 영상 정리 중 오류")
+        await asyncio.sleep(retention.CHECK_EVERY_HOURS * 3600)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     init_db()
+    task = asyncio.create_task(_purge_videos_regularly())
     yield
+    task.cancel()
 
 
 # 배포 스위치(PITCH_NOTE_DEPLOY=1)를 켜면 /docs 같은 API 설명서를 숨겨요.

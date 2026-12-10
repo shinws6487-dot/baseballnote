@@ -123,11 +123,23 @@ def _condition_text(c: dict) -> str:
     return "·".join(parts)
 
 
+# 컨디션에서 나온 카드 제목 (팀에 공유할 때 컨디션을 숨기면 이 카드들도 빼요)
+PAIN_CARD_TITLE = "통증이 있다고 기록했어요"
+CONDITION_DIFF_TITLE = "컨디션이 지난번과 달라요"
+CONDITION_CARD_TITLES = {PAIN_CARD_TITLE, CONDITION_DIFF_TITLE}
+
+
+def without_condition(cards: list[dict]) -> list[dict]:
+    """컨디션(투구 수·피로·통증)이 드러나는 카드를 뺀 목록. 통증은 건강 정보라
+    선수가 '컨디션도 같이 보여 주기'를 고른 경우에만 팀원에게 보여요."""
+    return [c for c in cards if c.get("title") not in CONDITION_CARD_TITLES]
+
+
 def condition_cards(cur: dict | None, prev: dict | None) -> list[dict]:
     """컨디션 카드. 폼을 판단하지 않고, 지표를 볼 때 같이 고려할 사실만 알려 줘요."""
     cards = []
     if cur and cur.get("pain"):
-        cards.append(_card("check", "통증이 있다고 기록했어요",
+        cards.append(_card("check", PAIN_CARD_TITLE,
             "아플 때는 평소와 다르게 던지게 돼서 지표도 달라질 수 있어요. 무리해서 던지지 말고 "
             "코치나 전문가와 먼저 상의해 주세요."))
     if cur and prev:
@@ -137,7 +149,7 @@ def condition_cards(cur: dict | None, prev: dict | None) -> list[dict]:
         fatigue_diff = (cur.get("fatigue") in FATIGUE and prev.get("fatigue") in FATIGUE
                         and cur["fatigue"] != prev["fatigue"])
         if a and b and (count_gap or fatigue_diff):
-            cards.append(_card("check", "컨디션이 지난번과 달라요",
+            cards.append(_card("check", CONDITION_DIFF_TITLE,
                 f"지난번 {a} → 이번 {b}. 투구 수나 피로에 따라 지표가 달라질 수 있어서, "
                 "아래 변화에는 컨디션 차이도 섞여 있을 수 있어요."))
     return cards

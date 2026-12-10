@@ -18,6 +18,7 @@ import Account from './pages/Account.jsx'
 import AiPage from './pages/AiPage.jsx'
 import MyAssignments from './pages/MyAssignments.jsx'
 import TeamAssignments from './pages/TeamAssignments.jsx'
+import TeamCompare from './pages/TeamCompare.jsx'
 import TeamOverview from './pages/TeamOverview.jsx'
 import TeamReports from './pages/TeamReports.jsx'
 import Workload from './pages/Workload.jsx'
@@ -53,6 +54,7 @@ export default function App() {
         <Route path="/community/:id/assignments" element={guard(<TeamAssignments />)} />
         <Route path="/community/:id/reports" element={guard(<TeamReports />)} />
         <Route path="/community/:id/overview" element={guard(<TeamOverview />)} />
+        <Route path="/community/:id/compare/:userId" element={guard(<TeamCompare />)} />
 
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

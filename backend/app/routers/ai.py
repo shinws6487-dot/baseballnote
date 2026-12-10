@@ -14,7 +14,7 @@ from pydantic import BaseModel
 from sqlmodel import Session
 
 from .. import config
-from ..access import can_view_analysis
+from ..access import can_see_condition, can_view_analysis
 from ..ai import coach, knowledge, llm
 from ..db import get_session
 from ..models import Analysis, User
@@ -57,6 +57,7 @@ def chat(body: ChatIn, user: User = Depends(current_user), db: Session = Depends
     a: Analysis | None = None
     record_text = None
     notes: list[str] = []
+    show_condition = False
     if body.analysis_id is not None:
         a = db.get(Analysis, body.analysis_id)
         if a is None or not can_view_analysis(db, a, user):
@@ -64,9 +65,17 @@ def chat(body: ChatIn, user: User = Depends(current_user), db: Session = Depends
         if a.status != "done":
             raise HTTPException(400, "분석이 끝난 기록만 AI 에게 물어볼 수 있어요.")
         mine = a.user_id == user.id
-        record_text = coach.record_context(db, a, include_previous=mine)
+        # 남의 공유 영상이면, 컨디션(통증 등)은 '같이 보여 주기'를 고른 경우에만 AI 에게도 넘겨요
+        show_condition = can_see_condition(db, a, user)
+        record_text = coach.record_context(db, a, include_previous=mine, include_condition=show_condition)
         if not body.history:                     # 첫 질문에만 '먼저 볼 점'을 보여 줘요
             notes = coach.record_notes(db, a, include_previous=mine)
+
+    # 내 최근 투구 수도 참고해요 (내 투구 기록을 물을 때·기록을 고르지 않은 일반 질문일 때만. 남의 기록이면 안 넣어요)
+    if a is None or (a.user_id == user.id and a.kind == "pitch"):
+        workload = coach.workload_context(db, user)
+        if workload:
+            record_text = (record_text + "\n\n" if record_text else "") + "[내 최근 투구 수]\n" + workload
 
     wait = AI_LIMIT_USER.try_attempt(f"user:{user.id}")
     if wait:
@@ -76,7 +85,7 @@ def chat(body: ChatIn, user: User = Depends(current_user), db: Session = Depends
         client = llm.get_client()
         return coach.answer(client, _kb(client), question, record_text, coach.clean_history(body.history),
                             query=coach.search_query(question, a, db, include_previous=bool(a and a.user_id == user.id)),
-                            condition_pain=bool(a and a.pain), kind=a.kind if a else None, notes=notes)
+                            condition_pain=bool(a and a.pain and show_condition), kind=a.kind if a else None, notes=notes)
     except llm.AIUnavailable as e:
         AI_LIMIT_USER.forgive(f"user:{user.id}")      # AI 가 꺼져서 못 한 질문은 횟수에서 빼요
         raise HTTPException(503, str(e)) from e

@@ -23,6 +23,7 @@ erDiagram
     USER ||--o{ POSTLIKE : "누름"
     GROUP ||--o{ ASSIGNMENT : "팀 과제"
     USER ||--o{ ASSIGNMENT : "낸 사람(author_id)·받은 사람(assignee_id)"
+    POST |o--o{ ASSIGNMENT : "영상으로 제출한 글 (지워지면 NULL)"
     GROUP ||--o{ REPORT : "팀에 들어온 신고"
     POST |o--o{ REPORT : "신고된 글 (지워지면 NULL)"
     COMMENT |o--o{ REPORT : "신고된 댓글 (지워지면 NULL)"
@@ -53,6 +54,8 @@ erDiagram
         int pitch_count
         string fatigue
         bool pain
+        date recorded_on "촬영한 날 (누적 투구 수, 비면 올린 날)"
+        datetime video_deleted_at "90일 지나 원본 영상을 정리한 시각"
         string status "CHECK queued·processing·done·failed"
         int progress "CHECK 0~100"
         string metrics_json "지표 4개"
@@ -80,6 +83,7 @@ erDiagram
         int author_id FK
         int analysis_id FK "공유한 영상 (없을 수 있음)"
         string body
+        bool share_condition "컨디션도 팀원에게 보여 줄지 (기본 0)"
     }
     COMMENT {
         int id PK
@@ -102,6 +106,7 @@ erDiagram
         string title
         date due_date
         datetime done_at
+        int post_id FK "영상으로 제출한 글"
     }
     REPORT {
         int id PK

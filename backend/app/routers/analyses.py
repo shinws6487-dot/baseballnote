@@ -2,7 +2,7 @@
 import csv
 import io
 import uuid
-from datetime import timedelta, timezone
+from datetime import date, timedelta, timezone
 from pathlib import Path
 from typing import Optional
 
@@ -20,6 +20,7 @@ from ..feedback import FATIGUE, build_comparison, condition_of, metric_info, rel
 from ..models import Analysis, Post, User
 from ..security import current_user
 from ..serializers import analysis_detail, analysis_summary
+from .workload import today_kst
 
 router = APIRouter(prefix="/api", tags=["analyses"])
 
@@ -38,6 +39,7 @@ async def create_analysis(
     fatigue: str = Form("", description="피로도 (선택): good / normal / tired"),
     pain: str = Form("0", description="통증이 있었으면 1"),
     memo: str = Form(""),
+    recorded_on: str = Form("", description="촬영한 날 YYYY-MM-DD (선택, 비우면 올린 날)"),
     user: User = Depends(current_user),
     db: Session = Depends(get_session),
 ):
@@ -61,6 +63,13 @@ async def create_analysis(
             raise HTTPException(400, "투구 수는 1~300 사이 숫자로 적어 주세요.")
         count = int(pitch_count)
     _check_condition(count, fatigue, memo)
+    shot_day = None
+    if recorded_on.strip():
+        try:
+            shot_day = date.fromisoformat(recorded_on.strip())
+        except ValueError:
+            raise HTTPException(400, "촬영한 날은 2026-12-01 같은 날짜로 적어 주세요.") from None
+        _check_recorded_on(shot_day)
 
     # 파일 이름은 사용자가 보낸 이름 대신 무작위 이름으로 저장해요 (보안).
     stored = f"{uuid.uuid4().hex}{ext}"
@@ -78,7 +87,7 @@ async def create_analysis(
 
     a = Analysis(user_id=user.id, video_file=stored, kind=kind, hand=hand, pitch_type=pitch_type,
                  chosen_arm_style=arm_style, pitch_count=count, fatigue=fatigue or None,
-                 pain=pain == "1", memo=memo.strip())
+                 pain=pain == "1", memo=memo.strip(), recorded_on=shot_day)
     db.add(a)
     db.commit()
     db.refresh(a)
@@ -97,12 +106,22 @@ def _check_condition(pitch_count: Optional[int], fatigue: Optional[str], memo: s
         raise HTTPException(400, "메모는 200자 이내로 써 주세요.")
 
 
+def _check_recorded_on(day: date) -> None:
+    """촬영한 날: 앞으로의 날짜는 안 되고, 1년 안이어야 해요. (한국 날짜 기준)"""
+    today = today_kst()
+    if day > today:
+        raise HTTPException(400, "촬영한 날은 오늘이나 그 전으로 골라 주세요.")
+    if day < today - timedelta(days=365):
+        raise HTTPException(400, "촬영한 날은 1년 안의 날짜만 고를 수 있어요.")
+
+
 class AnalysisEdit(BaseModel):
-    """고칠 칸만 보내요. pitch_count·fatigue 에 null 을 보내면 '입력 안 함'으로 지워요."""
+    """고칠 칸만 보내요. pitch_count·fatigue·recorded_on 에 null 을 보내면 '입력 안 함'으로 지워요."""
     memo: Optional[str] = None
     pitch_count: Optional[int] = None
     fatigue: Optional[str] = None
     pain: Optional[bool] = None
+    recorded_on: Optional[date] = None
 
 
 def _my_analyses(user: User, status: Optional[str] = None, kind: Optional[str] = None,
@@ -202,6 +221,10 @@ def edit_analysis(analysis_id: int, body: AnalysisEdit, user: User = Depends(cur
     a.memo, a.pitch_count, a.fatigue = memo, count, fatigue
     if "pain" in sent and body.pain is not None:
         a.pain = body.pain
+    if "recorded_on" in sent:
+        if body.recorded_on is not None:
+            _check_recorded_on(body.recorded_on)
+        a.recorded_on = body.recorded_on
     db.add(a)
     worker.rebuild_feedback(db, a)
     for nxt in db.exec(select(Analysis).where(Analysis.previous_id == a.id)).all():

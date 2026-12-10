@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useParams } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
 import { createAssignment, deleteAssignmentBatch, getGroup, listGroupAssignments } from '../api.js'
 import AssignmentItem from '../components/AssignmentItem.jsx'
 import { ErrorBox, Loading, PageHeader, TabBar } from '../components/Common.jsx'
@@ -172,6 +172,12 @@ function BatchStatus({ groupId, batch, onDeleted }) {
               {x.user.nickname}
             </span>
             {x.done_note && <span className="small"> — {x.done_note}</span>}
+            {x.post_id && (
+              <Link to={`/community/post/${x.post_id}`} className="link-text small">
+                {' '}
+                영상 보기
+              </Link>
+            )}
           </li>
         ))}
       </ul>

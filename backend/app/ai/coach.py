@@ -11,7 +11,7 @@ from __future__ import annotations
 from sqlmodel import Session
 
 from ..analysis import ARM_STYLES
-from ..feedback import FATIGUE, compute_deltas, metric_info
+from ..feedback import FATIGUE, compute_deltas, metric_info, without_condition
 from ..models import Analysis
 from .knowledge import Chunk
 
@@ -55,9 +55,10 @@ def _fmt(v, unit: str) -> str:
     return f"{v:.1f}{unit}" if unit == "키/초" else f"{v:g}{unit}"
 
 
-def record_context(db: Session, a: Analysis, include_previous: bool) -> str:
+def record_context(db: Session, a: Analysis, include_previous: bool, include_condition: bool = True) -> str:
     """분석 기록 하나를 AI 가 읽을 글로 요약해요.
-    include_previous=False(팀원이 공유 영상을 볼 때)면 이전 기록 정보는 넣지 않아요 (권한 규칙)."""
+    include_previous=False(팀원이 공유 영상을 볼 때)면 이전 기록 정보는 넣지 않아요 (권한 규칙).
+    include_condition=False(컨디션을 공유하지 않은 남의 기록)면 투구 수·피로·통증도 넣지 않아요."""
     kind = a.kind
     quality = a.get("quality") or {}
     metrics = a.get("metrics") or {}
@@ -73,11 +74,11 @@ def record_context(db: Session, a: Analysis, include_previous: bool) -> str:
         reasons = ", ".join(rel.get("reasons") or [])
         lines.append(f"분석 신뢰도: {grade}" + (f" (이유: {reasons})" if reasons else ""))
     cond = []
-    if a.pitch_count:
+    if include_condition and a.pitch_count:
         cond.append(f"{a.pitch_count}구째")
-    if a.fatigue:
+    if include_condition and a.fatigue:
         cond.append(f"피로 {FATIGUE.get(a.fatigue, a.fatigue)}")
-    if a.pain:
+    if include_condition and a.pain:
         cond.append("통증 있음")
     if cond:
         lines.append("컨디션: " + ", ".join(cond))
@@ -101,9 +102,41 @@ def record_context(db: Session, a: Analysis, include_previous: bool) -> str:
     if notes:
         lines.append("먼저 볼 점:")
         lines += [f"- {n}" for n in notes]
-    cards = [c.get("title") for c in (a.get("feedback") or []) if c.get("title")]
+    feedback = a.get("feedback") or []
+    if not include_condition:
+        feedback = without_condition(feedback)
+    cards = [c.get("title") for c in feedback if c.get("title")]
     if cards:
         lines.append("앱 피드백 카드: " + " / ".join(cards[:6]))
+    return "\n".join(lines)
+
+
+def workload_context(db: Session, user) -> str | None:
+    """내 최근 투구 수(누적 투구 수 화면과 같은 숫자)를 AI 가 읽을 글로. 기록이 하나도 없으면 None.
+    투구 수는 나만 보는 기록이라, '내가' 물어볼 때만 넣어요 (routers/ai.py).
+    앱의 방향대로 '몇 개까지 괜찮다'는 한계 숫자는 AI 도 말하지 않게 적어 둬요."""
+    from datetime import timedelta
+
+    from ..routers.workload import WINDOW, daily_pitches, summarize, today_kst
+
+    today = today_kst()
+    start = today - timedelta(days=WINDOW - 1)
+    found = daily_pitches(db, user, start, today)
+    if not found:
+        return None
+    days = []
+    for i in range(WINDOW):
+        d = start + timedelta(days=i)
+        days.append({"date": d.isoformat(), "pitches": found[d]["pitches"] if d in found else None})
+    s = summarize(days, today)
+    lines = [f"최근 7일: {s['sum7']}구 (던진 날 {s['throw_days7']}일, 기록 없는 날 {7 - s['known_days7']}일)"]
+    if s["prev_week_avg"] is not None:
+        lines.append(f"그 전 {round(s['prev_span_days'] / 7)}주 주당 평균: {s['prev_week_avg']}구")
+    if s["days_since_last"] is not None:
+        when = "오늘" if s["days_since_last"] == 0 else f"{s['days_since_last']}일 전"
+        lines.append(f"마지막으로 던진 날: {when}" + (f" (오늘까지 {s['streak']}일 연속)" if s["streak"] > 1 else ""))
+    lines.append("(투구 수 한계 숫자는 나이·팀·대회 규정마다 달라요. 정답 숫자를 말하지 말고, "
+                 "평소보다 늘었는지 같은 사실만 짚고 코치와 이야기해 보라고 안내해요.)")
     return "\n".join(lines)
 
 

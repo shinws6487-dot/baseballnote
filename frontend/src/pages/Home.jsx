@@ -4,6 +4,8 @@ import { getAnalysis, listAnalyses, myAssignments } from '../api.js'
 import { useAuth } from '../authContext.js'
 import BallSeam from '../components/BallSeam.jsx'
 import { ErrorBox, Loading, TabBar } from '../components/Common.jsx'
+import FirstSteps from '../components/FirstSteps.jsx'
+import PendingUploads from '../components/PendingUploads.jsx'
 import { ArrowRight, CameraIcon, ChevronRight } from '../components/Icons.jsx'
 import { VIDEO_KINDS, dueLabel, formatDate, formatDelta, metricsFor, pitchLabel, shortDate } from '../format.js'
 
@@ -18,6 +20,7 @@ export default function Home() {
   const [latest, setLatest] = useState(null) // 가장 최근 완료 기록 (이전 기록 정보 포함)
   const [error, setError] = useState('')
   const [tasks, setTasks] = useState([]) // 코치가 낸, 아직 안 한 과제
+  const doneCount = (items ?? []).filter((a) => a.status === 'done').length
 
   useEffect(() => {
     let alive = true
@@ -67,6 +70,10 @@ export default function Home() {
 
       <ErrorBox message={error} />
       {!items && !error && <Loading />}
+      <PendingUploads />
+
+      {/* 처음 쓰는 사람: 완료된 기록이 2개가 될 때까지 '이렇게 시작해요' 안내 */}
+      {items && doneCount < 2 && <FirstSteps doneCount={doneCount} />}
 
       {tasks.length > 0 && (
         <Link to="/assignments" className="card row-card task-cta">
@@ -100,7 +107,7 @@ export default function Home() {
         <ChevronRight />
       </Link>
 
-      {items && items.filter((a) => a.status === 'done').length >= 2 && (
+      {doneCount >= 2 && (
         <Link to="/trends" className="card row-card">
           <span className="row-text">
             <strong>지표 흐름 보기</strong>
@@ -113,9 +120,7 @@ export default function Home() {
       {items && (
         <section className="section">
           <h2>최근 분석</h2>
-          {items.length === 0 && (
-            <p className="card empty">아직 기록이 없어요. 첫 투구·타격 영상을 올려 보세요.</p>
-          )}
+          {items.length === 0 && <p className="card empty">아직 기록이 없어요. 위 안내대로 첫 영상을 올려 보세요.</p>}
           {items.length > 0 && <RecordList items={items} />}
         </section>
       )}

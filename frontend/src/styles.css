@@ -512,3 +512,25 @@ button:focus-visible, a:focus-visible, select:focus-visible, input:focus-visible
 ul.card-list { list-style: none; margin: 0; padding: 0; }
 /* 누를 수 없는 위험 버튼은 흐리게 (이유를 고르기 전의 '신고하기', 비밀번호 전의 '탈퇴') */
 .danger-button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+/* ---------- 처음 쓰는 사람 안내 (홈) ---------- */
+.first-steps { display: flex; flex-direction: column; gap: 12px; border-left: 4px solid var(--brand); }
+.first-steps ol { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 10px; }
+.first-steps li p { margin: 4px 0 0; }
+.first-steps .fs-done { color: var(--muted); }
+.first-steps .fs-done strong { font-weight: 500; }
+.first-steps .fs-now::marker { color: var(--brand); font-weight: 700; }
+
+/* ---------- 휴대폰에 보관한 영상 (인터넷이 약할 때) ---------- */
+.pending-card { display: flex; flex-direction: column; gap: 8px; border-left: 4px solid var(--orange); }
+.pending-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; padding: 8px 0; border-top: 1px solid var(--line); }
+.pending-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.error-text { color: #b42318; }
+
+/* ---------- 컨디션 공유 체크 · 과제로 제출 ---------- */
+.condition-share { padding: 12px; background: var(--ground); box-shadow: none; }
+.check-row { display: flex; align-items: flex-start; gap: 10px; cursor: pointer; }
+.check-row input { width: 20px; height: 20px; margin-top: 2px; accent-color: var(--brand); flex: none; }
+.assignment-submit { display: flex; flex-direction: column; gap: 10px; }
+.assignment-submit select { height: 44px; border-radius: 12px; border: 1px solid var(--line-strong); background: var(--card); padding: 0 10px; }
+.task select { height: 44px; border-radius: 12px; border: 1px solid var(--line-strong); background: var(--card); padding: 0 10px; }

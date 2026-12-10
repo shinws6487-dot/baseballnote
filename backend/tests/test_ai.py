@@ -258,3 +258,35 @@ def test_direction_words():
     assert coach.direction_word({"delta": 5.0, "changed": True}) == "늘어남"
     assert coach.direction_word({"delta": -5.0, "changed": True}) == "줄어듦"
     assert coach.direction_word({"delta": 1.0, "changed": False}) == "비슷함"
+
+
+def test_my_recent_workload_is_given_to_ai(fake, video):
+    """내 투구 기록을 묻거나 일반 질문을 하면, 내 최근 투구 수도 AI 가 참고해요."""
+    from datetime import timedelta
+
+    from app.routers.workload import today_kst
+    c = new_client()
+    signup(c)
+    aid = upload(c, video, pitch_count="60").json()["id"]
+    c.put(f"/api/workload/{(today_kst() - timedelta(days=1)).isoformat()}", json={"pitches": 45})
+    _ask(c, "요즘 많이 던졌나요?")
+    general = fake.sent[-1][-1]["content"]
+    assert "[내 최근 투구 수]" in general and "최근 7일: 105구" in general
+    assert "정답 숫자를 말하지 말고" in general                      # 한계 숫자는 말하지 않게
+    _ask(c, "이 기록은 어때요?", analysis_id=aid)
+    assert "[내 최근 투구 수]" in fake.sent[-1][-1]["content"]
+
+
+def test_teammate_never_gets_my_workload(fake, video):
+    """팀원이 내 공유 영상을 물어봐도 내 투구 수 기록은 넘기지 않아요 (투구 수는 나만 봐요)."""
+    owner, mate = new_client(), new_client()
+    signup(owner, "투수")
+    signup(mate, "동료")
+    aid = upload(owner, video, pitch_count="60", pain="1").json()["id"]
+    g = owner.post("/api/groups", json={"name": "AI투구수팀", "kind": "club"}).json()
+    owner.post(f"/api/groups/{g['id']}/posts", json={"body": "봐 주세요", "analysis_id": aid})
+    mate.post("/api/groups/join", json={"invite_code": g["invite_code"]})
+    body = _ask(mate, "이 영상 어때요?", analysis_id=aid).json()
+    record = fake.sent[-1][-1]["content"]
+    assert "[내 최근 투구 수]" not in record and "60구째" not in record and "통증" not in record
+    assert body["safety"] is None                                    # 공유 안 한 통증으로 안내가 붙지 않아요

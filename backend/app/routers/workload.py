@@ -2,7 +2,8 @@
 
 하루 투구 수를 정하는 순서
 1) 직접 적은 기록(PitchDay)이 있으면 그 값 (0 = 쉰 날)
-2) 없으면 그날 올린 투구 영상의 '오늘 몇 번째 공' 중 가장 큰 값 (예: 20구째, 65구째 영상 → 그날 최소 65개)
+2) 없으면 그날 찍은 투구 영상의 '오늘 몇 번째 공' 중 가장 큰 값 (예: 20구째, 65구째 영상 → 그날 최소 65개)
+   '그날'은 영상의 촬영일(recorded_on)이에요. 촬영일을 안 적었으면 올린 날로 봐요.
 3) 둘 다 없으면 '모름' (0으로 치지 않아요. 안 적은 날을 쉰 날로 착각하지 않게)
 
 앱의 방향대로 '몇 개까지 던져도 된다'는 정답은 말하지 않아요.
@@ -45,11 +46,12 @@ def daily_pitches(db: Session, user: User, start: date, end: date) -> dict[date,
     """start~end(한국 날짜) 하루하루의 투구 수. 알 수 없는 날은 빠져 있어요."""
     out: dict[date, dict] = {}
     # 영상에서 짐작 (하루 앞뒤로 넉넉히 가져와서 한국 날짜로 다시 나눠요)
+    # 찍은 날은 올린 날보다 늦을 수 없어서, '올린 시각 >= 시작일' 조건으로 빠지는 영상은 없어요.
     since = datetime.combine(start - timedelta(days=1), datetime.min.time(), tzinfo=timezone.utc)
     rows = db.exec(select(Analysis).where(Analysis.user_id == user.id, Analysis.kind == "pitch",
                                           Analysis.created_at >= since)).all()
     for a in rows:
-        d = _kst_day(a.created_at)
+        d = a.recorded_on or _kst_day(a.created_at)       # 찍은 날 (없으면 올린 날)
         if not start <= d <= end:
             continue
         info = out.setdefault(d, {"pitches": None, "source": "video", "note": "", "video_count": 0})
@@ -79,6 +81,12 @@ def summarize(days: list[dict], today: date) -> dict:
 
     sum7 = sum(d["pitches"] for d in known(last7))
     sum_earlier = sum(d["pitches"] for d in known(earlier))
+    # '그 전 주당 평균'은 기록이 있는 기간으로 나눠요. 기록을 시작한 지 10일인데 3주로 나누면
+    # 모르는 날을 0(쉰 날)으로 친 것과 같아서 평균이 실제보다 작게 나와요.
+    # 그래서 그 전 기간에서 '처음 기록한 날 ~ 8일 전'까지만 세고, 1주가 안 되면 보여 주지 않아요.
+    first = min((date.fromisoformat(d["date"]) for d in known(earlier)), default=None)
+    span = ((today - timedelta(days=7)) - first).days + 1 if first else 0
+    prev_avg = round(sum_earlier / (span / 7)) if span >= 7 else None
     thrown = [d for d in days if (d["pitches"] or 0) > 0]
     last_throw = thrown[-1]["date"] if thrown else None
     streak = 0                                          # 오늘부터 거꾸로, 연속으로 던진 날
@@ -91,7 +99,8 @@ def summarize(days: list[dict], today: date) -> dict:
         "sum7": sum7,
         "throw_days7": sum(1 for d in last7 if (d["pitches"] or 0) > 0),
         "known_days7": len(known(last7)),                # 7일 중 투구 수를 아는 날 (나머지는 '모름')
-        "prev3_week_avg": round(sum_earlier / 3) if known(earlier) else None,   # 그 전 3주의 주당 평균
+        "prev_week_avg": prev_avg,                       # 그 전 기간(최대 3주)의 주당 평균
+        "prev_span_days": span,                          # 그 평균을 낸 날 수 (7~21)
         "sum28": sum7 + sum_earlier,
         "last_throw": last_throw,
         "days_since_last": (today - date.fromisoformat(last_throw)).days if last_throw else None,

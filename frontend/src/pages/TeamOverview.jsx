@@ -29,7 +29,7 @@ export default function TeamOverview() {
           </p>
           <ul className="card-list">
             {data.members.map((m) => (
-              <MemberRow key={m.id} m={m} recentDays={data.recent_days} />
+              <MemberRow key={m.id} m={m} recentDays={data.recent_days} groupId={id} />
             ))}
           </ul>
         </>
@@ -38,7 +38,7 @@ export default function TeamOverview() {
   )
 }
 
-function MemberRow({ m, recentDays }) {
+function MemberRow({ m, recentDays, groupId }) {
   const s = m.latest_shared
   return (
     <li className="card overview-row">
@@ -57,6 +57,7 @@ function MemberRow({ m, recentDays }) {
             최근 공유: {formatDate(s.created_at)} {VIDEO_KINDS[s.kind]} 영상
             {s.reliability && <span className="muted"> · 신뢰도 {RELIABILITY[s.reliability]}</span>}
           </span>
+          {/* pain 은 선수가 '컨디션도 같이 보여 주기'를 골랐을 때만 true/false, 아니면 null (안 보여요) */}
           {s.pain && <span className="badge badge-failed">통증 기록 있음</span>}
           {s.check_titles.length > 0 && (
             <ul className="overview-checks tiny">
@@ -68,6 +69,11 @@ function MemberRow({ m, recentDays }) {
         </Link>
       ) : (
         <span className="muted small">이 팀에 공유한 영상이 아직 없어요.</span>
+      )}
+      {s && (
+        <Link to={`/community/${groupId}/compare/${m.id}`} className="link-text small">
+          공유 영상 두 개 나란히 비교하기
+        </Link>
       )}
 
       <div className="overview-facts tiny">

@@ -72,7 +72,9 @@ export const deleteAnalysis = (id) => request(`/api/analyses/${id}`, { method: '
 export const getComparison = (before, after) => request(`/api/compare?before=${before}&after=${after}`)
 
 // 영상 업로드는 진행률을 보여 주려고 XMLHttpRequest 를 써요 (fetch 는 업로드 진행률을 못 알려 줘요).
-export function uploadAnalysis({ file, kind, hand, pitchType, armStyle, pitchCount, fatigue, pain, memo }, onProgress) {
+// recordedOn: 촬영한 날 'YYYY-MM-DD' (누적 투구 수를 찍은 날로 세요)
+// 인터넷이 끊겨 실패하면 err.network = true 예요 (Upload 화면이 영상을 휴대폰에 보관해 두고 나중에 다시 올려요).
+export function uploadAnalysis({ file, kind, hand, pitchType, armStyle, pitchCount, fatigue, pain, memo, recordedOn }, onProgress) {
   return new Promise((resolve, reject) => {
     const form = new FormData()
     form.append('video', file)
@@ -84,6 +86,7 @@ export function uploadAnalysis({ file, kind, hand, pitchType, armStyle, pitchCou
     form.append('fatigue', fatigue ?? '')
     form.append('pain', pain ? '1' : '0')
     form.append('memo', memo)
+    form.append('recorded_on', recordedOn ?? '')
 
     const xhr = new XMLHttpRequest()
     xhr.open('POST', '/api/analyses')
@@ -104,7 +107,11 @@ export function uploadAnalysis({ file, kind, hand, pitchType, armStyle, pitchCou
         reject(new Error(body?.detail || '업로드에 실패했어요.'))
       }
     }
-    xhr.onerror = () => reject(new Error('서버와 연결되지 않았어요. 와이파이와 서버 상태를 확인해 주세요.'))
+    xhr.onerror = () => {
+      const err = new Error('서버와 연결되지 않았어요. 와이파이와 서버 상태를 확인해 주세요.')
+      err.network = true
+      reject(err)
+    }
     xhr.send(form)
   })
 }
@@ -128,8 +135,12 @@ export const removeMember = (groupId, userId) =>
 // ----- 커뮤니티: 게시글·댓글 -----
 export const listPosts = (groupId, beforeId) =>
   request(`/api/groups/${groupId}/posts${beforeId ? `?before_id=${beforeId}` : ''}`)
-export const createPost = (groupId, body, analysisId) =>
-  request(`/api/groups/${groupId}/posts`, { method: 'POST', json: { body, analysis_id: analysisId ?? null } })
+// shareCondition: 영상의 컨디션(투구 수·피로·통증)도 팀원에게 보여 줄지 (기본: 안 보여 줌)
+export const createPost = (groupId, body, analysisId, shareCondition = false) =>
+  request(`/api/groups/${groupId}/posts`, {
+    method: 'POST',
+    json: { body, analysis_id: analysisId ?? null, share_condition: shareCondition },
+  })
 export const getPost = (id) => request(`/api/posts/${id}`)
 export const deletePost = (id) => request(`/api/posts/${id}`, { method: 'DELETE' })
 export const toggleLike = (id) => request(`/api/posts/${id}/like`, { method: 'POST' })
@@ -140,6 +151,10 @@ export const deleteComment = (id) => request(`/api/comments/${id}`, { method: 'D
 // ----- 코치 과제 -----
 // 코치용 팀 한눈에 보기 (팀장·코치만, 이 팀에 공유한 기록·과제만)
 export const getTeamOverview = (groupId) => request(`/api/groups/${groupId}/overview`)
+// 코치용: 한 선수가 이 팀에 공유한 영상 목록, 그중 두 개(게시글 번호) 비교
+export const getPlayerShared = (groupId, userId) => request(`/api/groups/${groupId}/members/${userId}/shared`)
+export const getTeamComparison = (groupId, beforePostId, afterPostId) =>
+  request(`/api/groups/${groupId}/compare?before=${beforePostId}&after=${afterPostId}`)
 export const listGroupAssignments = (groupId) => request(`/api/groups/${groupId}/assignments`)
 export const createAssignment = (groupId, { title, body, dueDate, assigneeIds }) =>
   request(`/api/groups/${groupId}/assignments`, {
@@ -151,6 +166,12 @@ export const deleteAssignmentBatch = (groupId, batch) =>
 export const myAssignments = () => request('/api/assignments/mine')
 export const markAssignmentDone = (id, note) => request(`/api/assignments/${id}/done`, { method: 'POST', json: { note } })
 export const undoAssignment = (id) => request(`/api/assignments/${id}/undo`, { method: 'POST' })
+// 과제를 영상으로 제출: 내 기록을 그 팀에 글로 공유하고 '했어요'로 바꿔요
+export const submitAssignmentVideo = (id, analysisId, note, shareCondition) =>
+  request(`/api/assignments/${id}/submit`, {
+    method: 'POST',
+    json: { analysis_id: analysisId, note, share_condition: shareCondition },
+  })
 
 // ----- 새 댓글 알림 -----
 export const getNotifications = () => request('/api/notifications')

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { createPost, listAnalyses, listGroups } from '../api.js'
 import { ErrorBox, Loading, PageHeader } from '../components/Common.jsx'
+import ConditionShare from '../components/ConditionShare.jsx'
 import { formatDate, pitchLabel } from '../format.js'
 
 // 글쓰기: 어느 팀에, 어떤 투구·타격 기록을, 무슨 말과 함께 올릴지 골라요.
@@ -13,6 +14,7 @@ export default function NewPost() {
   const [groupId, setGroupId] = useState(params.get('group') ?? '')
   const [analysisId, setAnalysisId] = useState(params.get('analysis') ?? '')
   const [body, setBody] = useState('')
+  const [shareCondition, setShareCondition] = useState(false) // 컨디션도 같이 보여 줄지 (기본: 안 보여 줌)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
@@ -31,7 +33,7 @@ export default function NewPost() {
     setBusy(true)
     setError('')
     try {
-      const post = await createPost(groupId, body, analysisId ? Number(analysisId) : null)
+      const post = await createPost(groupId, body, analysisId ? Number(analysisId) : null, shareCondition)
       navigate(`/community/post/${post.id}`, { replace: true })
     } catch (err) {
       setError(err.message)
@@ -116,6 +118,9 @@ export default function NewPost() {
           </div>
           {analyses.length === 0 && <p className="muted small">분석이 끝난 기록이 아직 없어요.</p>}
         </fieldset>
+
+        <ConditionShare analysis={analyses.find((a) => String(a.id) === analysisId)} checked={shareCondition}
+          onChange={setShareCondition} />
 
         <div className="field">
           <label htmlFor="body">하고 싶은 말</label>
