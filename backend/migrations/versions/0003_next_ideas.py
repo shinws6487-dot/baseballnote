@@ -1,7 +1,7 @@
 """operator reports, workload sharing, analysis trim, web push
 
-칸 3개 + 표 1개 추가 (기존 기록은 '비어 있음' 또는 기본값으로 채워져요)
-(팀장 글의 신고를 운영자에게 보내는 건 칸 없이 '지금 팀장'으로 계산해요: access.report_to_operator)
+칸 4개 + 표 1개 추가 (기존 기록은 '비어 있음' 또는 기본값으로 채워져요)
+- report.to_operator          : 신고할 때 글쓴이가 팀장이었는지 (고정, 기본 0). '지금 팀장'과 같이 봐요 (access.report_to_operator)
 - membership.share_workload   : 이 팀의 팀장·코치에게 내 투구 수 요약을 보여 줄지 (기본 0 = 안 보여 줌)
 - analysis.trim_start/trim_end: 분석할 구간 (초)
 - pushsubscription            : 웹 푸시 알림을 받을 기기
@@ -24,6 +24,8 @@ depends_on: Union[str, Sequence[str], None] = None
 
 
 def upgrade() -> None:
+    with op.batch_alter_table('report') as batch:
+        batch.add_column(sa.Column('to_operator', sa.Boolean(), nullable=False, server_default=sa.false()))
     with op.batch_alter_table('membership') as batch:
         batch.add_column(sa.Column('share_workload', sa.Boolean(), nullable=False, server_default=sa.false()))
     with op.batch_alter_table('analysis') as batch:
@@ -53,3 +55,5 @@ def downgrade() -> None:
         batch.drop_column('trim_start')
     with op.batch_alter_table('membership') as batch:
         batch.drop_column('share_workload')
+    with op.batch_alter_table('report') as batch:
+        batch.drop_column('to_operator')

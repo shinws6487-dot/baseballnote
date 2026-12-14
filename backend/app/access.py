@@ -6,7 +6,7 @@
 from __future__ import annotations
 
 from fastapi import HTTPException
-from sqlmodel import Session, func, select
+from sqlmodel import Session, func, or_, select
 
 from . import config
 from .models import Analysis, Block, Group, Membership, Post, Report, User
@@ -52,10 +52,17 @@ def is_admin(user: User) -> bool:
 
 
 def report_to_operator():
-    """SQL 조건: 신고된 글쓴이가 '지금' 그 팀의 팀장인 신고 → 운영자가 처리.
-    신고할 때 정해 두면 팀장을 넘긴 뒤 새 팀장이 자기 글의 신고를 처리하게 돼서, 볼 때마다 계산해요."""
+    """SQL 조건: 운영자가 처리할 신고 = 신고할 때 글쓴이가 팀장이었거나(고정) '지금' 팀장인 신고.
+    - 고정: 팀장이 자리를 친한 팀원에게 넘겨 자기 글 신고를 덮지 못하게
+    - 지금: 신고 뒤에 글쓴이가 팀장이 되어 자기 글 신고를 처리하지 못하게"""
     owner = select(Group.owner_id).where(Group.id == Report.group_id).scalar_subquery()
-    return func.coalesce(Report.target_user_id == owner, False)   # 탈퇴해서 NULL 이면 팀장에게
+    return or_(Report.to_operator, func.coalesce(Report.target_user_id == owner, False))  # 탈퇴해서 NULL 이면 '지금'은 아님
+
+
+def is_operator_report(db: Session, r: Report) -> bool:
+    """report_to_operator 와 같은 규칙 (신고 하나)."""
+    group = db.get(Group, r.group_id)
+    return r.to_operator or (r.target_user_id is not None and group is not None and r.target_user_id == group.owner_id)
 
 
 def require_admin(user: User) -> None:

@@ -69,7 +69,20 @@ def test_operator_routing_follows_current_owner(team, monkeypatch):
     # 새 팀장(코치)은 자기 글의 신고를 보지도 처리하지도 못해요
     assert team["coach"].get(f"/api/groups/{gid}/reports").json() == []
     assert team["coach"].post(f"/api/reports/{rid}/resolve", json={"action": "dismiss"}).status_code == 403
-    assert [r["id"] for r in team["admin"].get("/api/admin/reports").json()] == [rid]
+    assert rid in [r["id"] for r in team["admin"].get("/api/admin/reports").json()]
+
+
+def test_operator_report_stays_with_operator_after_transfer(team, monkeypatch):
+    # 팀장이 자기 글이 신고된 뒤 팀장을 넘겨도, 새 팀장이 그 신고를 덮을 수 없어요
+    monkeypatch.setattr(config, "ADMIN_IDS", {team["admin_id"]})
+    gid = team["g"]["id"]
+    post = team["owner"].post(f"/api/groups/{gid}/posts", json={"body": "팀장 글"}).json()
+    team["player"].post(f"/api/posts/{post['id']}/report", json={"reason": "abuse"})
+    rid = team["admin"].get("/api/admin/reports").json()[0]["id"]  # 가장 최근 신고
+    assert team["owner"].post(f"/api/groups/{gid}/owner", json={"user_id": team["coach_id"]}).status_code == 200
+    assert team["coach"].get(f"/api/groups/{gid}/reports").json() == []
+    assert team["coach"].post(f"/api/reports/{rid}/resolve", json={"action": "dismiss"}).status_code == 403
+    assert rid in [r["id"] for r in team["admin"].get("/api/admin/reports").json()]
 
 
 def test_report_on_member_post_still_goes_to_owner(team):

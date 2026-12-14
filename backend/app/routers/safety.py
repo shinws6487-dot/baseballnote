@@ -6,7 +6,8 @@
   (작은 팀에서는 이름이 보이면 신고하기 어려워서요).
 - 팀장은 '문제없음'(dismiss) 또는 '내용 삭제'(remove)로 처리해요. 같은 글·댓글에 대한 신고는 한 번에 같이 처리돼요.
 - 팀장이 쓴 글·댓글의 신고는 팀장 대신 운영자(.env 의 PITCH_NOTE_ADMINS)에게 가요 (access.report_to_operator).
-  자기 글의 신고를 자기가 처리하면 안 되니까요. '지금' 팀장인지로 그때그때 정해서 팀장을 넘겨도 맞아요.
+  자기 글의 신고를 자기가 처리하면 안 되니까요. 한 번 운영자에게 간 신고는 팀장을 넘겨도 계속 운영자에게,
+  신고 뒤에 글쓴이가 팀장이 되어도 운영자에게 가요.
   운영자도 신고한 사람 이름은 못 봐요.
 
 차단
@@ -22,7 +23,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlmodel import Session, select
 
-from ..access import membership, report_to_operator, require_admin, require_owner, shares_group
+from ..access import is_operator_report, membership, report_to_operator, require_admin, require_owner, shares_group
 from ..db import get_session
 from ..models import Block, Comment, Group, Post, Report, User, now_utc
 from ..security import current_user
@@ -68,11 +69,11 @@ def _new_report(db: Session, user: User, body: ReportIn, *, group_id: int, kind:
         raise HTTPException(409, "이미 신고했어요. 확인할 거예요.")
     r = Report(group_id=group_id, target_kind=kind, post_id=post_id, comment_id=comment_id,
                target_user_id=author_id, reporter_id=user.id, reason=body.reason, detail=detail,
-               excerpt=_excerpt(text) or "(영상만 있는 글)")
+               excerpt=_excerpt(text) or "(영상만 있는 글)",
+               to_operator=author_id == db.get(Group, group_id).owner_id)
     db.add(r)
     db.commit()
-    group = db.get(Group, group_id)
-    return {"id": r.id, "status": r.status, "to_operator": author_id == group.owner_id}
+    return {"id": r.id, "status": r.status, "to_operator": r.to_operator}
 
 
 # ---------------------------------------------------------------------------
@@ -157,9 +158,7 @@ def resolve_report(report_id: int, body: ResolveIn, user: User = Depends(current
     r = db.get(Report, report_id)
     if r is None:
         raise HTTPException(404, "신고를 찾을 수 없어요.")
-    group = db.get(Group, r.group_id)
-    to_operator = r.target_user_id is not None and group is not None and r.target_user_id == group.owner_id
-    if to_operator:
+    if is_operator_report(db, r):
         require_admin(user)                      # 팀장 글의 신고는 운영자만
     else:
         require_owner(db, r.group_id, user)      # 팀원이 아니면 404, 팀장이 아니면 403
