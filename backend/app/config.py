@@ -66,8 +66,9 @@ VIDEO_RETENTION_DAYS = int(os.environ.get("PITCH_NOTE_VIDEO_RETENTION_DAYS", "90
 # 운영자 (개인정보 처리방침에 나오는 개인정보 보호책임자). 비어 있으면 화면에 '준비 중'으로 나와요.
 OPERATOR_NAME = os.environ.get("PITCH_NOTE_OPERATOR_NAME", "").strip()
 OPERATOR_CONTACT = os.environ.get("PITCH_NOTE_OPERATOR_CONTACT", "").strip()
-# 운영자 계정 아이디 (쉼표로 여러 개). 팀장이 쓴 글·댓글의 신고는 팀장 대신 이 사람들이 처리해요 (routers/safety.py).
-ADMIN_USERNAMES = {u.strip().lower() for u in os.environ.get("PITCH_NOTE_ADMINS", "").split(",") if u.strip()}
+# 운영자 회원 번호 (쉼표로 여러 개, '내 계정' 화면에 나와요). 팀장이 쓴 글·댓글의 신고는 팀장 대신 이 사람들이 처리해요.
+# 아이디가 아니라 번호인 이유: 아직 아무도 안 쓴 아이디를 적어 두면 남이 그 아이디로 가입해 운영자가 될 수 있어서요.
+ADMIN_IDS = {int(u) for u in os.environ.get("PITCH_NOTE_ADMINS", "").replace(" ", "").split(",") if u.isdigit()}
 
 # 웹 푸시 알림 열쇠 (python scripts/make_vapid_keys.py 로 만들어 .env 에 넣어요). 비어 있으면 푸시는 꺼져요.
 VAPID_PUBLIC_KEY = os.environ.get("PITCH_NOTE_VAPID_PUBLIC_KEY", "").strip()

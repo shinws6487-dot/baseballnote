@@ -5,8 +5,9 @@
 - 신고는 그 팀의 팀장에게만 보여요. 신고한 사람이 누구인지는 팀장에게도 안 보여요
   (작은 팀에서는 이름이 보이면 신고하기 어려워서요).
 - 팀장은 '문제없음'(dismiss) 또는 '내용 삭제'(remove)로 처리해요. 같은 글·댓글에 대한 신고는 한 번에 같이 처리돼요.
-- 팀장이 쓴 글·댓글의 신고는 팀장 대신 운영자(.env 의 PITCH_NOTE_ADMINS)에게 가요 (Report.to_operator).
-  자기 글의 신고를 자기가 처리하면 안 되니까요. 운영자도 신고한 사람 이름은 못 봐요.
+- 팀장이 쓴 글·댓글의 신고는 팀장 대신 운영자(.env 의 PITCH_NOTE_ADMINS)에게 가요 (access.report_to_operator).
+  자기 글의 신고를 자기가 처리하면 안 되니까요. '지금' 팀장인지로 그때그때 정해서 팀장을 넘겨도 맞아요.
+  운영자도 신고한 사람 이름은 못 봐요.
 
 차단
 - 같은 팀에 있는 사람만 차단할 수 있어요 (모르는 사람 번호를 넣어 보는 걸 막으려고요).
@@ -21,7 +22,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlmodel import Session, select
 
-from ..access import membership, require_admin, require_owner, shares_group
+from ..access import membership, report_to_operator, require_admin, require_owner, shares_group
 from ..db import get_session
 from ..models import Block, Comment, Group, Post, Report, User, now_utc
 from ..security import current_user
@@ -65,14 +66,13 @@ def _new_report(db: Session, user: User, body: ReportIn, *, group_id: int, kind:
         Report.post_id == post_id, Report.target_kind == "post")
     if db.exec(same).first():
         raise HTTPException(409, "이미 신고했어요. 확인할 거예요.")
-    author_m = membership(db, group_id, author_id)
     r = Report(group_id=group_id, target_kind=kind, post_id=post_id, comment_id=comment_id,
                target_user_id=author_id, reporter_id=user.id, reason=body.reason, detail=detail,
-               excerpt=_excerpt(text) or "(영상만 있는 글)",
-               to_operator=bool(author_m and author_m.role == "owner"))
+               excerpt=_excerpt(text) or "(영상만 있는 글)")
     db.add(r)
     db.commit()
-    return {"id": r.id, "status": r.status, "to_operator": r.to_operator}
+    group = db.get(Group, group_id)
+    return {"id": r.id, "status": r.status, "to_operator": author_id == group.owner_id}
 
 
 # ---------------------------------------------------------------------------
@@ -135,7 +135,7 @@ def _status_filter(q, status: str):
 def list_reports(group_id: int, status: str = "open", user: User = Depends(current_user),
                  db: Session = Depends(get_session)):
     require_owner(db, group_id, user)
-    q = select(Report).where(Report.group_id == group_id, Report.to_operator == False)  # noqa: E712 (SQL 비교)
+    q = select(Report).where(Report.group_id == group_id, ~report_to_operator())
     q = _status_filter(q, status).order_by(Report.id.desc()).limit(100)
     return [_report_out(db, r) for r in db.exec(q).all()]
 
@@ -145,7 +145,7 @@ def list_operator_reports(status: str = "open", user: User = Depends(current_use
                           db: Session = Depends(get_session)):
     """운영자 전용: 팀장이 쓴 글·댓글의 신고 (모든 팀). 운영자는 팀원이 아니라서 신고할 때의 내용 앞부분만 봐요."""
     require_admin(user)
-    q = _status_filter(select(Report).where(Report.to_operator == True), status)  # noqa: E712
+    q = _status_filter(select(Report).where(report_to_operator()), status)
     rows = db.exec(q.order_by(Report.id.desc()).limit(100)).all()
     return [{**_report_out(db, r), "group_name": (g.name if (g := db.get(Group, r.group_id)) else "")}
             for r in rows]
@@ -157,7 +157,9 @@ def resolve_report(report_id: int, body: ResolveIn, user: User = Depends(current
     r = db.get(Report, report_id)
     if r is None:
         raise HTTPException(404, "신고를 찾을 수 없어요.")
-    if r.to_operator:
+    group = db.get(Group, r.group_id)
+    to_operator = r.target_user_id is not None and group is not None and r.target_user_id == group.owner_id
+    if to_operator:
         require_admin(user)                      # 팀장 글의 신고는 운영자만
     else:
         require_owner(db, r.group_id, user)      # 팀원이 아니면 404, 팀장이 아니면 403
@@ -166,7 +168,7 @@ def resolve_report(report_id: int, body: ResolveIn, user: User = Depends(current
 
     # 같은 글·댓글에 대한 처리 전 신고를 한 번에 처리해요
     same = select(Report).where(Report.group_id == r.group_id, Report.status == "open",
-                                Report.target_kind == r.target_kind, Report.to_operator == r.to_operator)
+                                Report.target_kind == r.target_kind)
     if r.target_kind == "comment":
         same = same.where(Report.comment_id == r.comment_id) if r.comment_id else same.where(Report.id == r.id)
     else:

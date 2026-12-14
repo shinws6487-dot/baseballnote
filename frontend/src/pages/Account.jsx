@@ -23,7 +23,7 @@ export default function Account() {
 
   return (
     <main className="page">
-      <PageHeader title="내 계정" subtitle={info ? `아이디 ${info.username}` : undefined} />
+      <PageHeader title="내 계정" subtitle={info ? `아이디 ${info.username} · 회원 번호 ${info.user_id}` : undefined} />
       <ErrorBox message={error} />
       {!info && !error && <Loading />}
 

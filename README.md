@@ -206,7 +206,7 @@ Copy-Item .env.example .env      # 그다음 .env 를 열어 값을 고쳐요
 | `PITCH_NOTE_FRONTEND_ORIGINS` | 화면을 다른 주소에서 열 때 허용할 주소 (쉼표로 여러 개) |
 | `PITCH_NOTE_DATA_DIR` | 영상·DB 저장 폴더 (비우면 `backend/data`) |
 | `PITCH_NOTE_OPERATOR_NAME` · `_CONTACT` | 운영자(개인정보 보호책임자) 이름·연락처. 개인정보 처리방침 화면에 나와요 (비우면 '준비 중') |
-| `PITCH_NOTE_ADMINS` | 운영자 계정 아이디 (쉼표로 여러 개). 팀장이 쓴 글·댓글의 신고를 '내 계정 → 운영자' 화면에서 처리해요 |
+| `PITCH_NOTE_ADMINS` | 운영자 회원 번호 (쉼표로 여러 개, '내 계정' 화면 위에 나와요. 아이디는 남이 먼저 가입할 수 있어서 번호로 정해요). 팀장이 쓴 글·댓글의 신고를 '내 계정 → 운영자' 화면에서 처리해요 |
 | `PITCH_NOTE_VAPID_PUBLIC_KEY` · `_PRIVATE_KEY` | 휴대폰 알림(웹 푸시) 열쇠. `python scripts/make_vapid_keys.py` 가 만들어 줘요 (비우면 알림 꺼짐) |
 | `PITCH_NOTE_VAPID_SUBJECT` | 알림 서비스가 연락할 주소 (예: `mailto:me@example.com`) |
 

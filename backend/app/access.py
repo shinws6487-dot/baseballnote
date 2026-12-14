@@ -6,10 +6,10 @@
 from __future__ import annotations
 
 from fastapi import HTTPException
-from sqlmodel import Session, select
+from sqlmodel import Session, func, select
 
 from . import config
-from .models import Analysis, Block, Group, Membership, Post, User
+from .models import Analysis, Block, Group, Membership, Post, Report, User
 
 
 def membership(db: Session, group_id: int, user_id: int) -> Membership | None:
@@ -48,7 +48,14 @@ def require_owner(db: Session, group_id: int, user: User) -> tuple[Group, Member
 
 def is_admin(user: User) -> bool:
     """운영자인지 (.env 의 PITCH_NOTE_ADMINS). 팀장 글·댓글의 신고를 처리해요."""
-    return user.username in config.ADMIN_USERNAMES
+    return user.id in config.ADMIN_IDS
+
+
+def report_to_operator():
+    """SQL 조건: 신고된 글쓴이가 '지금' 그 팀의 팀장인 신고 → 운영자가 처리.
+    신고할 때 정해 두면 팀장을 넘긴 뒤 새 팀장이 자기 글의 신고를 처리하게 돼서, 볼 때마다 계산해요."""
+    owner = select(Group.owner_id).where(Group.id == Report.group_id).scalar_subquery()
+    return func.coalesce(Report.target_user_id == owner, False)   # 탈퇴해서 NULL 이면 팀장에게
 
 
 def require_admin(user: User) -> None:

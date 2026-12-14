@@ -87,6 +87,7 @@ def my_account(user: User = Depends(current_user), db: Session = Depends(get_ses
     owned = _owned_groups(db, user)
     return {
         "username": user.username,
+        "user_id": user.id,                        # 운영자 지정(.env PITCH_NOTE_ADMINS)에 쓰는 회원 번호
         "nickname": user.nickname,
         "created_at": iso(user.created_at),
         "privacy_agreed_at": iso(user.privacy_agreed_at) if user.privacy_agreed_at else None,

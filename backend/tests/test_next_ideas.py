@@ -16,7 +16,7 @@ def team():
         c.post("/api/groups/join", json={"invite_code": g["invite_code"]})
     assert owner.patch(f"/api/groups/{g['id']}/members/{uc['id']}", json={"role": "coach"}).status_code == 200
     return {"owner": owner, "coach": coach, "player": player, "admin": admin, "g": g,
-            "owner_id": uo["id"], "coach_id": uc["id"], "player_id": up["id"], "admin_name": ua["username"]}
+            "owner_id": uo["id"], "coach_id": uc["id"], "player_id": up["id"], "admin_id": ua["id"], "admin_name": ua["username"]}
 
 
 def test_site_info_is_public(monkeypatch):
@@ -30,7 +30,7 @@ def test_site_info_is_public(monkeypatch):
 # 운영자 신고 창구: 팀장이 쓴 글의 신고는 팀장이 아니라 운영자에게
 # ---------------------------------------------------------------------------
 def test_report_on_owner_post_goes_to_operator(team, monkeypatch):
-    monkeypatch.setattr(config, "ADMIN_USERNAMES", {team["admin_name"]})
+    monkeypatch.setattr(config, "ADMIN_IDS", {team["admin_id"]})
     gid = team["g"]["id"]
     post = team["owner"].post(f"/api/groups/{gid}/posts", json={"body": "팀장 글"}).json()
     r = team["player"].post(f"/api/posts/{post['id']}/report", json={"reason": "abuse"})
@@ -49,6 +49,27 @@ def test_report_on_owner_post_goes_to_operator(team, monkeypatch):
     assert team["owner"].post(f"/api/reports/{rid}/resolve", json={"action": "dismiss"}).status_code == 403
     assert team["admin"].post(f"/api/reports/{rid}/resolve", json={"action": "remove"}).json()["status"] == "removed"
     assert team["player"].get(f"/api/posts/{post['id']}").status_code == 404
+
+
+def test_admin_is_by_user_id_not_username(team, monkeypatch):
+    # 아이디로 정하면 남이 그 아이디로 먼저 가입해 운영자가 될 수 있어서, 회원 번호로 정해요
+    monkeypatch.setattr(config, "ADMIN_IDS", {team["admin_id"]})
+    assert team["admin"].get("/api/account").json()["user_id"] == team["admin_id"]
+    assert team["owner"].get("/api/account").json()["is_admin"] is False
+
+
+def test_operator_routing_follows_current_owner(team, monkeypatch):
+    # 신고할 때가 아니라 '지금' 팀장 기준: 코치 글 신고 뒤 코치가 팀장이 되면 운영자에게 가요
+    monkeypatch.setattr(config, "ADMIN_IDS", {team["admin_id"]})
+    gid = team["g"]["id"]
+    post = team["coach"].post(f"/api/groups/{gid}/posts", json={"body": "코치 글"}).json()
+    team["player"].post(f"/api/posts/{post['id']}/report", json={"reason": "spam"})
+    rid = team["owner"].get(f"/api/groups/{gid}/reports").json()[0]["id"]
+    assert team["owner"].post(f"/api/groups/{gid}/owner", json={"user_id": team["coach_id"]}).status_code == 200
+    # 새 팀장(코치)은 자기 글의 신고를 보지도 처리하지도 못해요
+    assert team["coach"].get(f"/api/groups/{gid}/reports").json() == []
+    assert team["coach"].post(f"/api/reports/{rid}/resolve", json={"action": "dismiss"}).status_code == 403
+    assert [r["id"] for r in team["admin"].get("/api/admin/reports").json()] == [rid]
 
 
 def test_report_on_member_post_still_goes_to_owner(team):
@@ -161,5 +182,11 @@ def test_push_sends_on_comment_and_assignment(team, monkeypatch):
     p.post("/api/blocks", json={"user_id": team["coach_id"]})
     team["coach"].post(f"/api/posts/{post['id']}/comments", json={"body": "또 댓글"})
     assert sent == []
+    # 주소만 알아낸 남은 내 구독을 가져갈 수 없어요 (열쇠가 다르면 409)
+    other = {**SUB, "keys": {"p256dh": "x" * 80, "auth": "y" * 20}}
+    assert team["coach"].post("/api/notifications/push", json=other).status_code == 409
+    # 같은 기기(열쇠도 같음)에서 다른 아이디로 로그인하면 넘어가요
+    assert team["owner"].post("/api/notifications/push", json=SUB).status_code == 201
+    assert p.post("/api/notifications/push", json=SUB).status_code == 201
     # 끄기
     assert p.post("/api/notifications/push/remove", json={"endpoint": SUB["endpoint"]}).status_code == 204

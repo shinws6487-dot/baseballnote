@@ -19,7 +19,7 @@ from pydantic import BaseModel
 from sqlmodel import Session, select
 
 from .. import push
-from ..access import blocked_ids, my_group_ids
+from ..access import blocked_ids, my_group_ids, report_to_operator
 from ..db import get_session
 from ..models import Assignment, Comment, Group, Membership, Post, PushSubscription, Report, User, now_utc
 from ..security import current_user
@@ -111,7 +111,7 @@ def list_notifications(user: User = Depends(current_user), db: Session = Depends
                                                       Membership.role == "owner")).all()
     if owned:
         reports = db.exec(select(Report).where(Report.group_id.in_(owned), Report.status == "open",
-                                               Report.to_operator == False)  # noqa: E712 (운영자에게 간 신고는 빼요)
+                                               ~report_to_operator())        # 운영자에게 간 신고는 빼요
                           .order_by(Report.created_at.desc()).limit(MAX_ITEMS)).all()
         for r in reports:
             is_new = seen is None or _aware(r.created_at) > seen
@@ -166,6 +166,9 @@ def push_subscribe(body: PushIn, user: User = Depends(current_user), db: Session
             or not (0 < len(body.keys.p256dh) <= 200 and 0 < len(body.keys.auth) <= 100):
         raise HTTPException(400, "알림 구독 정보가 올바르지 않아요.")
     row = db.exec(select(PushSubscription).where(PushSubscription.endpoint == body.endpoint)).first()
+    if row and row.user_id != user.id and (row.p256dh, row.auth) != (body.keys.p256dh, body.keys.auth):
+        # 주소만 알아낸 남이 내 구독을 자기 것으로 바꾸지 못하게: 같은 기기(열쇠까지 같음)일 때만 넘겨요
+        raise HTTPException(409, "이미 다른 계정이 쓰는 알림 구독이에요.")
     row = row or PushSubscription(endpoint=body.endpoint, user_id=user.id, p256dh="", auth="")
     # 같은 기기에서 다른 아이디로 로그인했으면 이제 그 사람 알림만 가요
     row.user_id, row.p256dh, row.auth = user.id, body.keys.p256dh, body.keys.auth

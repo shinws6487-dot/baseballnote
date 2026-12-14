@@ -207,8 +207,6 @@ class Report(SQLModel, table=True):
     detail: str = ""                                   # 신고한 사람이 덧붙인 말 (200자까지)
     excerpt: str = ""                                  # 신고할 때의 내용 앞부분 (지워져도 무엇이었는지 알 수 있게)
     status: str = "open"                               # open 처리 전 / dismissed 문제없음 / removed 내용 삭제
-    # 팀장이 쓴 글·댓글이면 팀장 대신 운영자가 처리해요 (자기 글 신고를 자기가 처리하지 않게)
-    to_operator: bool = False
     created_at: datetime = Field(default_factory=now_utc)
     resolved_at: Optional[datetime] = None
 

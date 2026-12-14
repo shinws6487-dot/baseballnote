@@ -123,7 +123,6 @@ erDiagram
         string reason "CHECK spam·abuse·privacy·other"
         string excerpt "신고할 때의 내용 앞부분"
         string status "CHECK open·dismissed·removed"
-        bool to_operator "팀장이 쓴 글·댓글이면 운영자가 처리 (기본 0)"
     }
     BLOCK {
         int id PK

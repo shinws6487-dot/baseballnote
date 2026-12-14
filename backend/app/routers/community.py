@@ -19,7 +19,7 @@ from pydantic import BaseModel
 from sqlmodel import Session, func, select
 
 from .. import push
-from ..access import blocked_ids, membership, require_member, require_owner
+from ..access import blocked_ids, membership, report_to_operator, require_member, require_owner
 from ..analysis import MOMENT_KEYS
 from ..batting import SWING_MOMENT_KEYS
 from ..db import get_session
@@ -105,7 +105,7 @@ def group_out(db: Session, g: Group, my_role: str) -> dict:
         # 처리 안 한 신고 수 (팀장에게만. 다른 사람에게는 None)
         "open_reports": db.exec(select(func.count()).select_from(Report)
                                 .where(Report.group_id == g.id, Report.status == "open",
-                                       Report.to_operator == False)).one()  # noqa: E712 (운영자에게 간 신고는 빼요)
+                                       ~report_to_operator())).one()      # 운영자에게 간 신고는 빼요
         if my_role == "owner" else None,
     }
 

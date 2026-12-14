@@ -184,7 +184,8 @@ frontend/capacitor.config.js  휴대폰 앱(Capacitor) 설정. android/ ios/ 는
 - **다음 단계 아이디어 (2026-12 사용자 결정)**
   - 만 14세 미만은 가입 불가 (`SignupIn.over_14`). 보호자 동의 절차는 만들지 않았어요.
   - 운영자 이름·연락처는 `.env`(`PITCH_NOTE_OPERATOR_NAME`·`_CONTACT`) → `GET /api/site` → 개인정보 처리방침. 비면 '준비 중'.
-  - 운영자 = `.env` 의 `PITCH_NOTE_ADMINS`(아이디). 팀장이 쓴 글·댓글의 신고는 `Report.to_operator` 로 운영자에게만 가요
+  - 운영자 = `.env` 의 `PITCH_NOTE_ADMINS`(회원 번호, 아이디는 남이 먼저 가입할 수 있어서). 신고된 글쓴이가 '지금' 팀장이면 운영자에게만 가요
+    (`access.report_to_operator`, 신고할 때가 아니라 볼 때·처리할 때마다 계산해서 팀장을 넘겨도 맞아요)
     (팀장 목록·배지·알림에서 빠짐). 운영자도 신고자 이름은 못 봐요. 화면 `/admin/reports` (`TeamReports operator`).
   - 코치 투구 수: 선수가 팀마다 켠 경우만(`Membership.share_workload`, 기본 꺼짐) 팀 한눈에 보기에 요약 숫자만 (메모·날짜별 없음).
   - 일관성은 '점수' 대신 같은 날 2개 이상 찍은 기록의 최소~최대 범위만 (`Trends.jsx` 의 `SameDaySpread`, 화면 계산).
