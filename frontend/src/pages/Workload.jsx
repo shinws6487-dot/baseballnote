@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { clearPitchDay, getWorkload, setPitchDay } from '../api.js'
+import { clearPitchDay, getWorkload, setPitchDay, setWorkloadShare } from '../api.js'
 import { ErrorBox, Loading, PageHeader, TabBar } from '../components/Common.jsx'
 
 // 누적 투구 수: 최근 28일 동안 하루에 몇 개를 던졌는지.
@@ -30,6 +30,7 @@ export default function Workload() {
           <Summary data={data} />
           <DayBars days={data.days} today={data.today} />
           <DayForm key={reload} today={data.today} days={data.days} onSaved={() => setReload((n) => n + 1)} />
+          {data.shares.length > 0 && <ShareWithCoach shares={data.shares} />}
           <p className="muted small">
             하루 투구 수와 쉬는 날은 나이·팀·대회 규정에 따라 달라요. 앱은 정답 숫자를 정하지 않아요.
             숫자가 평소와 다르게 늘었다면 코치와 먼저 이야기해 보세요.{' '}
@@ -181,5 +182,37 @@ function DayForm({ today, days, onSaved }) {
         </button>
       )}
     </form>
+  )
+}
+
+// 팀마다 '코치에게 보여 주기'. 켜면 그 팀의 팀장·코치가 요약 숫자(최근 7일·마지막 투구일)만 봐요 (기본 꺼짐).
+function ShareWithCoach({ shares }) {
+  const [on, setOn] = useState(() => Object.fromEntries(shares.map((s) => [s.group_id, s.share])))
+  const [error, setError] = useState('')
+
+  async function toggle(groupId, share) {
+    setError('')
+    try {
+      await setWorkloadShare(groupId, share)
+      setOn((o) => ({ ...o, [groupId]: share }))
+    } catch (e) {
+      setError(e.message)
+    }
+  }
+
+  return (
+    <section className="card">
+      <h2 className="small strong">코치에게 보여 주기</h2>
+      <p className="muted tiny">
+        켠 팀의 팀장·코치는 &lsquo;팀 한눈에 보기&rsquo;에서 최근 7일 합계와 마지막으로 던진 날만 봐요. 날짜별 메모는 안 보여요.
+      </p>
+      {shares.map((s) => (
+        <label key={s.group_id} className="check">
+          <input type="checkbox" checked={!!on[s.group_id]} onChange={(e) => toggle(s.group_id, e.target.checked)} />
+          {s.name}
+        </label>
+      ))}
+      <ErrorBox message={error} />
+    </section>
   )
 }

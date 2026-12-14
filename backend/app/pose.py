@@ -54,8 +54,10 @@ def extract_pose(
     path: Path,
     on_progress: Optional[Callable[[float], None]] = None,
     model_path: Path = MODEL_PATH,
+    start_frame: int = 0,
+    end_frame: Optional[int] = None,
 ) -> PoseSequence:
-    """영상 전체를 읽으며 프레임마다 관절 좌표를 뽑아요."""
+    """영상을 읽으며 프레임마다 관절 좌표를 뽑아요. start_frame~end_frame(끝 제외)만 (분석 구간)."""
     if not model_path.exists():
         raise PoseError(
             "포즈 모델 파일이 없어요. backend 폴더에서 "
@@ -82,8 +84,11 @@ def extract_pose(
         i = 0
         while True:
             ok, frame = cap.read()
-            if not ok:
+            if not ok or (end_frame is not None and i >= end_frame):
                 break
+            if i < start_frame:          # 분석 구간 앞부분은 건너뛰어요 (순서대로 읽어야 정확해서 읽기만 해요)
+                i += 1
+                continue
             rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
             mp_image = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb)
             timestamp_ms = int(i * 1000 / fps)
@@ -101,8 +106,9 @@ def extract_pose(
                 world_rows.append(np.full((N_LANDMARKS, 3), np.nan))
 
             i += 1
-            if on_progress and total:
-                on_progress(min(i / total, 1.0))
+            span = (end_frame or total) - start_frame
+            if on_progress and span > 0:
+                on_progress(min((i - start_frame) / span, 1.0))
     cap.release()
 
     if not img_rows:

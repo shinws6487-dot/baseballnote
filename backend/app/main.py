@@ -24,7 +24,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
-from . import retention
+from . import config, retention
 from .config import BASE_DIR, DEPLOY, FRONTEND_ORIGINS, api_doc_urls
 from .db import init_db
 from .routers import account, ai, analyses, assignments, auth, community, media, notifications, overview, safety, workload
@@ -75,6 +75,12 @@ app.include_router(media.router)
 def health():
     """서버가 살아 있는지 확인하는 주소 (배포한 서버를 점검할 때 써요)."""
     return {"ok": True, "deploy": DEPLOY}
+
+
+@app.get("/api/site")
+def site():
+    """로그인 없이 보는 운영자 정보 (개인정보 처리방침 화면). .env 에 없으면 None → 화면에 '준비 중'."""
+    return {"operator_name": config.OPERATOR_NAME or None, "operator_contact": config.OPERATOR_CONTACT or None}
 
 
 # 프론트엔드를 빌드(npm run build)해 두었다면 같은 서버에서 화면도 보여 줘요.

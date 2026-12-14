@@ -72,6 +72,9 @@ class Analysis(SQLModel, table=True):
     video_deleted_at: Optional[datetime] = None
     # 촬영한 날 (한국 날짜). 어제 찍은 영상을 오늘 올리면 어제로 세요 (누적 투구 수). 비어 있으면 올린 날.
     recorded_on: Optional[date] = None
+    # 분석할 구간 (초). 영상 파일은 그대로 두고 이 사이만 관절을 인식해요. 비어 있으면 처음·끝까지
+    trim_start: Optional[float] = None
+    trim_end: Optional[float] = None
     kind: str = "pitch"                   # "pitch" 투구, "bat" 타격
     hand: str = "R"                       # 투구: "R" 우투, "L" 좌투 / 타격: "R" 우타, "L" 좌타
     pitch_type: str = "직구"              # 투구만 (타격은 빈 칸)
@@ -128,6 +131,8 @@ class Membership(SQLModel, table=True):
     group_id: int = Field(foreign_key="group.id", index=True)
     user_id: int = Field(foreign_key="user.id", index=True)
     role: str = "member"                  # owner 팀장, coach 코치, member 팀원
+    # 이 팀의 팀장·코치에게 내 투구 수 요약을 보여 줄지 (선수가 직접 켜요, 기본 꺼짐)
+    share_workload: bool = False
     joined_at: datetime = Field(default_factory=now_utc)
 
 
@@ -202,6 +207,8 @@ class Report(SQLModel, table=True):
     detail: str = ""                                   # 신고한 사람이 덧붙인 말 (200자까지)
     excerpt: str = ""                                  # 신고할 때의 내용 앞부분 (지워져도 무엇이었는지 알 수 있게)
     status: str = "open"                               # open 처리 전 / dismissed 문제없음 / removed 내용 삭제
+    # 팀장이 쓴 글·댓글이면 팀장 대신 운영자가 처리해요 (자기 글 신고를 자기가 처리하지 않게)
+    to_operator: bool = False
     created_at: datetime = Field(default_factory=now_utc)
     resolved_at: Optional[datetime] = None
 
@@ -232,3 +239,14 @@ class PitchDay(SQLModel, table=True):
     pitches: int
     note: str = ""
     updated_at: datetime = Field(default_factory=now_utc)
+
+
+class PushSubscription(SQLModel, table=True):
+    """웹 푸시 알림을 받을 휴대폰 브라우저 (routers/notifications.py, app/push.py).
+    endpoint 는 구글·애플 같은 푸시 서비스가 정해 준 주소라 기기마다 하나예요."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="user.id", index=True)
+    endpoint: str = Field(unique=True)
+    p256dh: str                                # 알림 내용을 암호화하는 열쇠 (브라우저가 줘요)
+    auth: str
+    created_at: datetime = Field(default_factory=now_utc)

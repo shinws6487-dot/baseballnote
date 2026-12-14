@@ -61,10 +61,18 @@ def run_analysis(analysis_id: int, extract_fn=None) -> None:
             _update(session, a, status="processing", step=0, progress=5)
             path = VIDEO_DIR / a.video_file
             fps, n_frames, _, _ = pose_module.read_video_info(path)
-            if n_frames and n_frames / fps > MAX_DURATION_SEC:
+            # 분석 구간을 골랐으면 그 사이만 (프레임 번호로 바꿔요). 20초 제한도 고른 구간 길이로 봐요.
+            start = round(a.trim_start * fps) if a.trim_start else 0
+            end = round(a.trim_end * fps) if a.trim_end else n_frames
+            if n_frames:
+                end = min(end, n_frames)
+            if n_frames and start >= end:
+                raise AnalysisError("분석 구간이 영상 길이를 벗어났어요. 구간을 다시 골라 주세요.")
+            if end and (end - start) / fps > MAX_DURATION_SEC:
                 raise AnalysisError(
-                    f"영상이 {MAX_DURATION_SEC}초보다 길어요. 투구 한 번만 나오게 잘라서 올려 주세요."
+                    f"분석할 부분이 {MAX_DURATION_SEC}초보다 길어요. 투구 한 번만 나오게 구간을 골라 주세요."
                 )
+            trim = {"start_frame": start, "end_frame": end} if (a.trim_start or a.trim_end) else {}
 
             # 1) 관절 위치 인식 (진행률 10% → 80%)
             _update(session, a, step=1, progress=10)
@@ -75,7 +83,7 @@ def run_analysis(analysis_id: int, extract_fn=None) -> None:
                     last[0] = time.monotonic()
                     _update(session, a, progress=10 + int(ratio * 70))
 
-            seq = extract_fn(path, on_progress=on_progress)
+            seq = extract_fn(path, on_progress=on_progress, **trim)
 
             # 2) 핵심 순간 찾기
             _update(session, a, step=2, progress=82)
@@ -86,6 +94,9 @@ def run_analysis(analysis_id: int, extract_fn=None) -> None:
 
             # 3) 지표 계산 · 피드백
             _update(session, a, step=3, progress=90)
+            if start:   # 구간 안의 프레임 번호 → 원본 영상의 프레임 번호·시각 (장면 사진·영상 넘기기가 맞게)
+                result["moments"] = {k: {**v, "frame": v["frame"] + start, "time": round((v["frame"] + start) / fps, 2)}
+                                     for k, v in result["moments"].items()}
             images = save_keyframes(path, result["moments"], result["_frames_landmarks"],
                                     FRAME_DIR, prefix=f"a{a.id}_{secrets.token_hex(4)}")
             moments = {k: {**v, "image": images.get(k)} for k, v in result["moments"].items()}

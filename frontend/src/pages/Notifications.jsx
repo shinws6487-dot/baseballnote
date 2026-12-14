@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { getNotifications, markNotificationsRead } from '../api.js'
+import { getNotifications, getPushInfo, markNotificationsRead } from '../api.js'
 import { ErrorBox, Loading, PageHeader, TabBar } from '../components/Common.jsx'
 import { dueLabel, momentLabel, timeAgo } from '../format.js'
+import { currentPushSubscription, disablePush, enablePush, pushSupported } from '../webPush.js'
 
 // 알림: 내 글에 달린 댓글, 내가 댓글 단 글에 이어진 댓글, 코치가 낸 새 과제 (내가 팀원인 팀만)
 export default function Notifications() {
@@ -22,6 +23,7 @@ export default function Notifications() {
   return (
     <main className="page page-with-tabs">
       <PageHeader title="알림" subtitle="새 댓글과 코치가 낸 과제" backTo="/community" />
+      <PushToggle />
       <ErrorBox message={error} />
       {!data && !error && <Loading />}
       {data && data.items.length === 0 && (
@@ -84,5 +86,53 @@ export default function Notifications() {
       )}
       <TabBar />
     </main>
+  )
+}
+
+// 휴대폰 알림(앱을 닫아도 오는 알림) 켜기·끄기. https 브라우저·홈 화면 앱에서만 돼요.
+// 서버에 알림 열쇠가 없으면(아직 설정 안 함) 아무것도 안 보여요.
+function PushToggle() {
+  const [state, setState] = useState(() => (pushSupported() ? 'checking' : 'unsupported')) // checking / on / off / server-off
+  const [key, setKey] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    if (!pushSupported()) return
+    Promise.all([getPushInfo(), currentPushSubscription()])
+      .then(([info, sub]) => {
+        setKey(info.public_key)
+        setState(!info.enabled ? 'server-off' : sub ? 'on' : 'off')
+      })
+      .catch(() => setState('server-off'))
+  }, [])
+
+  async function toggle(on) {
+    setBusy(true)
+    setError('')
+    try {
+      if (on) await enablePush(key)
+      else await disablePush()
+      setState(on ? 'on' : 'off')
+    } catch (e) {
+      setError(e.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  if (state === 'checking' || state === 'server-off') return null
+  if (state === 'unsupported') {
+    return <p className="muted tiny">앱을 닫아도 오는 휴대폰 알림은 https 주소의 브라우저나 홈 화면에 추가한 앱에서 켤 수 있어요.</p>
+  }
+  return (
+    <section className="card">
+      <label className="check">
+        <input type="checkbox" checked={state === 'on'} disabled={busy} onChange={(e) => toggle(e.target.checked)} />
+        이 휴대폰으로 알림 받기 (새 댓글·새 과제)
+      </label>
+      <p className="muted tiny">알림에는 댓글 내용 없이 &ldquo;새 댓글이 있어요&rdquo;만 보여요. 로그아웃하면 이 휴대폰 알림도 꺼져요.</p>
+      <ErrorBox message={error} />
+    </section>
   )
 }

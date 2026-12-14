@@ -1,12 +1,19 @@
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { getSite } from '../api.js'
 import { useAuth } from '../authContext.js'
 import { PageHeader } from '../components/Common.jsx'
 
 // 개인정보 처리방침 (초안). 로그인하지 않아도 볼 수 있어요 (가입 화면에서 링크로 열어요).
-// 실제로 서비스를 열기 전에 운영자 정보·연락처를 채우고 전문가 검토를 받아야 해요.
+// 운영자 이름·연락처는 서버의 backend/.env (PITCH_NOTE_OPERATOR_NAME·CONTACT)에서 읽어요. 비어 있으면 '준비 중'.
+// 실제로 서비스를 열기 전에 전문가 검토를 받아야 해요.
 // 앱이 실제로 하는 일과 다르게 적으면 안 되니, 기능을 바꾸면 이 글도 같이 고쳐 주세요.
 export default function Privacy() {
   const { user } = useAuth()
+  const [site, setSite] = useState(null)
+  useEffect(() => {
+    getSite().then(setSite).catch(() => setSite({}))
+  }, [])
   return (
     <main className="page privacy-page">
       <PageHeader title="개인정보 처리방침" subtitle="초안 · 시행일은 서비스를 열 때 정해요" backTo={user ? '/account' : '/signup'} />
@@ -17,7 +24,8 @@ export default function Privacy() {
           <li>계정: 아이디, 닉네임, 비밀번호(원래 글자가 아닌 바꾼 값만), 가입·동의 시각</li>
           <li>영상: 올린 투구·타격 영상과 거기서 뽑은 장면 사진, 관절 위치로 계산한 지표</li>
           <li>컨디션: 투구 수, 피로도, 통증 여부, 촬영한 날, 메모 (직접 입력한 경우만)</li>
-          <li>투구 수 기록: 날짜별로 직접 적은 던진 공 수와 메모</li>
+          <li>투구 수 기록: 날짜별로 직접 적은 던진 공 수와 메모, 팀마다 코치에게 보여 줄지 고른 설정</li>
+          <li>휴대폰 알림: 알림을 켠 브라우저의 알림 주소 (구글·애플·모질라의 알림 서비스가 정해 준 주소)</li>
           <li>
             못 올린 영상: 인터넷이 약해서 못 올린 영상은 서버가 아니라 <strong>내 휴대폰 브라우저 안</strong>에 잠깐 보관해요.
             다시 올리거나 &lsquo;지우기&rsquo;를 누르면 바로 지워져요.
@@ -54,14 +62,22 @@ export default function Privacy() {
             경우에만 팀원에게 보여요. 고르지 않으면 팀원의 화면·AI 도우미에게도 넘기지 않아요.
           </li>
           <li>과제를 영상으로 제출하면 그 영상이 과제를 낸 팀에 글로 공유돼요.</li>
-          <li>팀장·코치의 '팀 한눈에 보기'와 '공유 영상 비교'에도 그 팀에 공유한 기록만 나와요. 투구 수 기록은 나만 봐요.</li>
+          <li>팀장·코치의 '팀 한눈에 보기'와 '공유 영상 비교'에도 그 팀에 공유한 기록만 나와요.</li>
           <li>
-            신고는 그 팀의 팀장만 보고, 누가 신고했는지는 팀장에게도 알려 주지 않아요. 지금은 팀장의 글을 신고해도 그
-            팀장에게 가요 (운영자 신고 창구는 준비 중이에요).
+            투구 수 기록은 나만 봐요. 내가 투구 수 화면에서 팀마다 &lsquo;코치에게 보여 주기&rsquo;를 켜면 그 팀의
+            팀장·코치가 요약 숫자(최근 7일 합계, 마지막으로 던진 날)만 봐요. 날짜별 메모는 보이지 않고, 언제든 끌 수 있어요.
+          </li>
+          <li>
+            신고는 그 팀의 팀장만 보고, 누가 신고했는지는 팀장에게도 알려 주지 않아요. 팀장이 쓴 글·댓글의 신고는 팀장 대신
+            운영자가 봐요 (운영자에게도 신고한 사람은 알려 주지 않아요).
           </li>
           <li>
             다른 회사에 넘기거나 맡기지 않아요. AI 코치 도우미는 서버 컴퓨터 안의 AI(Ollama)로 돌아가서 기록이
             밖으로 나가지 않아요.
+          </li>
+          <li>
+            휴대폰 알림을 켜면 알림이 구글·애플·모질라의 알림 서비스를 거쳐 와요. 이때 보내는 글은 &ldquo;새 댓글이
+            있어요&rdquo;·&ldquo;새 과제가 왔어요&rdquo;뿐이고 댓글 내용·영상은 보내지 않아요 (암호화해서 보내요).
           </li>
         </ul>
       </section>
@@ -102,10 +118,25 @@ export default function Privacy() {
       </section>
 
       <section className="card privacy-section">
-        <h2>7. 아직 정하지 않은 것</h2>
+        <h2>7. 만 14세 미만</h2>
+        <p className="small">
+          만 14세 미만은 가입할 수 없어요. 가입할 때 &lsquo;만 14세 이상이에요&rsquo;를 확인해요. 만 14세 미만이 가입한 걸
+          알게 되면 운영자에게 알려 주세요. 확인한 뒤 계정과 기록을 지워요.
+        </p>
+      </section>
+
+      <section className="card privacy-section">
+        <h2>8. 운영자 (개인정보 보호책임자)</h2>
         <ul>
-          <li>운영자(개인정보 보호책임자) 이름과 연락처</li>
-          <li>만 14세 미만 회원의 보호자 동의 절차</li>
+          <li>이름: {site ? site.operator_name || '준비 중' : '…'}</li>
+          <li>연락처: {site ? site.operator_contact || '준비 중' : '…'}</li>
+        </ul>
+        <p className="small muted">개인정보에 대한 질문, 열람·삭제 요청, 팀장 글에 대한 신고 문의는 이 연락처로 보내 주세요.</p>
+      </section>
+
+      <section className="card privacy-section">
+        <h2>9. 아직 정하지 않은 것</h2>
+        <ul>
           <li>백업본 보관 기간</li>
         </ul>
         <p className="small muted">서비스를 열기 전에 채우고 전문가 검토를 받을 예정이에요.</p>

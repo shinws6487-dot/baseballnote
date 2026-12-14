@@ -8,6 +8,7 @@ from __future__ import annotations
 from fastapi import HTTPException
 from sqlmodel import Session, select
 
+from . import config
 from .models import Analysis, Block, Group, Membership, Post, User
 
 
@@ -43,6 +44,16 @@ def require_owner(db: Session, group_id: int, user: User) -> tuple[Group, Member
     if m.role != "owner":
         raise HTTPException(403, "팀장만 할 수 있어요.")
     return group, m
+
+
+def is_admin(user: User) -> bool:
+    """운영자인지 (.env 의 PITCH_NOTE_ADMINS). 팀장 글·댓글의 신고를 처리해요."""
+    return user.username in config.ADMIN_USERNAMES
+
+
+def require_admin(user: User) -> None:
+    if not is_admin(user):
+        raise HTTPException(403, "운영자만 볼 수 있어요.")
 
 
 def my_group_ids(db: Session, user: User) -> set[int]:

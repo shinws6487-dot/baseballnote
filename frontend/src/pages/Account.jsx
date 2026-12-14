@@ -69,6 +69,15 @@ export default function Account() {
             </Link>
           </section>
 
+          {info.is_admin && (
+            <section className="card account-card">
+              <h2>운영자</h2>
+              <Link to="/admin/reports" className="link-text small">
+                신고 처리하기 (팀장이 쓴 글·댓글의 신고)
+              </Link>
+            </section>
+          )}
+
           <button type="button" className="secondary-button" onClick={doLogout}>
             로그아웃
           </button>

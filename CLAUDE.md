@@ -38,10 +38,11 @@
 ```
 backend/app/
   main.py                 라우터 연결
-  routers/auth.py         회원가입(개인정보 동의 필수)·로그인
+  routers/auth.py         회원가입(개인정보 동의·만 14세 이상 필수)·로그인
   routers/account.py      내 계정: 닉네임·비밀번호 바꾸기, 회원 탈퇴 (탈퇴는 내 것만 모두 지우기)
-  routers/safety.py       신고(팀장이 처리, 신고자 익명)·차단(나에게만 안 보이게, 같은 팀 사람만)
-  routers/workload.py     누적 투구 수 (최근 28일: 직접 적은 수 > 영상의 '몇 번째 공' > 모름)
+  routers/safety.py       신고(팀장이 처리, 팀장 글이면 운영자, 신고자 익명)·차단(나에게만 안 보이게, 같은 팀 사람만)
+  routers/workload.py     누적 투구 수 (최근 28일: 직접 적은 수 > 영상의 '몇 번째 공' > 모름), 팀마다 코치에게 보여 주기
+  push.py                 웹 푸시 알림 보내기 (새 댓글·새 과제, pywebpush). 구독 API 는 routers/notifications.py
   routers/overview.py     코치용 팀 한눈에 보기 + 한 선수의 공유 영상 두 개 비교 (팀장·코치만, 이 팀에 '공유한' 기록·과제만)
   retention.py            원본 영상 90일 뒤 자동 정리 (서버가 켜질 때 + 6시간마다, main.py lifespan)
   routers/analyses.py     내 분석 (업로드·결과·비교·삭제)
@@ -61,7 +62,7 @@ backend/knowledge/        AI 가 근거로 쓰는 문서 (.md, '## 절' 단위�
   batting.py              타격 핵심 순간·지표 (analysis.py 의 전처리를 같이 써요)
   mannequin.py swing_mannequin.py   3D 마네킹 투구·스윙 (정답을 아는 테스트 영상)
   feedback.py render.py demo_motion.py
-backend/scripts/          download_model.py, seed_demo.py, check_data.py(점검·백업), reanalyze.py(다시 분석),
+backend/scripts/          download_model.py, seed_demo.py, make_vapid_keys.py(푸시 열쇠), check_data.py(점검·백업), reanalyze.py(다시 분석),
                           make_test_videos.py · check_accuracy.py (마네킹 영상으로 정확도 확인)
 backend/tests/            pytest (가짜 투구 동작으로 모델 없이 돌아감)
 docs/ERD.md               DB 표 관계 그림 (models.py 를 바꾸면 같이 고쳐 주세요)
@@ -74,6 +75,7 @@ frontend/src/
   components/CompareView.jsx  비교 본문 (내 비교·코치용 비교가 같이 써요)
   components/             FirstSteps(처음 안내), PendingUploads(못 올린 영상), AssignmentSubmit(결과→과제 제출), ConditionShare
   pendingUploads.js       인터넷이 끊겨 못 올린 영상을 휴대폰 IndexedDB 에 보관
+  webPush.js              휴대폰 알림 켜기·끄기 (알림 화면, 로그아웃할 때 끄기). 알림 띄우기는 public/sw.js
   components/AiCoach.jsx  AI 대화창 (결과 화면·팀 게시글·AI 페이지에서 같이 써요)
   components/             DeviceGate, AnalysisViewer, PostCard, CameraGuide(촬영 도우미), Common, Icons
   auth.jsx authContext.js(useAuth) api.js format.js styles.css
@@ -157,8 +159,8 @@ frontend/capacitor.config.js  휴대폰 앱(Capacitor) 설정. android/ ios/ 는
 - 신고·차단(`routers/safety.py`): 신고는 그 팀 **팀장에게만**, 신고한 사람 이름은 팀장에게도 안 보여요. 팀장이 '문제없음'/'내용 삭제'로 처리.
   차단은 같은 팀 사람만, 나에게만 그 사람의 글·댓글·알림이 안 보여요 (`access.blocked_ids`). 팀·과제·역할은 그대로.
 - 누적 투구 수(`routers/workload.py`): 하루 투구 수 = 직접 적은 수(`PitchDay`, 0 = 쉰 날) > 그날 영상의 '몇 번째 공' 최댓값 > 모름(0으로 치지 않음).
-  '몇 개까지 괜찮다'는 정답은 말하지 않고 숫자(최근 7일, 그 전 3주 주당 평균, 마지막 투구일)만 보여요. 투구 수 기록은 팀에 공유되지 않아요.
-- 코치용 팀 한눈에 보기(`routers/overview.py`): 팀장·코치만. **그 팀에 공유한 기록과 과제만** 써요 (공유 안 한 기록·투구 수는 절대 안 나와요). 점수·순위 없음.
+  '몇 개까지 괜찮다'는 정답은 말하지 않고 숫자(최근 7일, 그 전 3주 주당 평균, 마지막 투구일)만 보여요. 투구 수는 선수가 팀마다 '코치에게 보여 주기'를 켠 경우만 그 팀 팀장·코치에게 요약 숫자로.
+- 코치용 팀 한눈에 보기(`routers/overview.py`): 팀장·코치만. **그 팀에 공유한 기록과 과제만** 써요 (공유 안 한 기록은 절대 안 나와요. 투구 수는 선수가 켠 경우만 요약). 점수·순위 없음.
   공유 영상 비교(`/groups/{id}/compare`, 게시글 번호로)는 같은 선수·같은 종류만, 팀장·코치 또는 본인만.
 - **컨디션·메모 공유(2026-12 사용자 결정)**: 팀에 공유할 때 '컨디션·메모도 같이 보여 주기'(`Post.share_condition`, 기본 꺼짐)를 고른 경우에만
   팀원에게 투구 수·피로·통증·메모와 컨디션 카드(`feedback.CONDITION_CARD_TITLES`)를 보내요. 고르지 않으면 API 응답·팀 한눈에 보기·
@@ -179,15 +181,24 @@ frontend/capacitor.config.js  휴대폰 앱(Capacitor) 설정. android/ ios/ 는
   iOS 빌드는 Mac + Xcode 에서만 돼요. `npx cap add/sync ios` 는 Windows 에서 symlink 오류가 나요 (Mac 에서 다시 sync).
   아이콘·시작 화면은 `scripts/make_icons.py` 가 앱 폴더까지 같이 만들어요. 카메라 권한 문구는 `AndroidManifest.xml`·`Info.plist`.
 - 내 기록 검색(`GET /api/analyses?q=&kind=`)과 CSV 내려받기(`/api/analyses/export.csv`)는 내 기록만 (`user_id` 조건).
+- **다음 단계 아이디어 (2026-12 사용자 결정)**
+  - 만 14세 미만은 가입 불가 (`SignupIn.over_14`). 보호자 동의 절차는 만들지 않았어요.
+  - 운영자 이름·연락처는 `.env`(`PITCH_NOTE_OPERATOR_NAME`·`_CONTACT`) → `GET /api/site` → 개인정보 처리방침. 비면 '준비 중'.
+  - 운영자 = `.env` 의 `PITCH_NOTE_ADMINS`(아이디). 팀장이 쓴 글·댓글의 신고는 `Report.to_operator` 로 운영자에게만 가요
+    (팀장 목록·배지·알림에서 빠짐). 운영자도 신고자 이름은 못 봐요. 화면 `/admin/reports` (`TeamReports operator`).
+  - 코치 투구 수: 선수가 팀마다 켠 경우만(`Membership.share_workload`, 기본 꺼짐) 팀 한눈에 보기에 요약 숫자만 (메모·날짜별 없음).
+  - 일관성은 '점수' 대신 같은 날 2개 이상 찍은 기록의 최소~최대 범위만 (`Trends.jsx` 의 `SameDaySpread`, 화면 계산).
+  - 영상 자르기 = 분석 구간만 고르기 (`Analysis.trim_start/end`, 원본 파일은 그대로). 핵심 순간 frame·time 은 원본 영상 기준으로
+    바꿔 저장해요 (`worker.run_analysis`). 20초 제한은 고른 구간 길이로 봐요.
+  - 웹 푸시: `PushSubscription` 표, 알려진 푸시 서비스 주소만 받아요(`push.allowed_endpoint`, 서버가 그 주소로 요청을 보내서).
+    알림 글에 댓글 내용은 넣지 않아요. 404·410 이면 구독을 지워요. 로그아웃할 때 그 기기 구독도 지워요. 테스트는 `push.webpush` 를 바꿔 끼워요.
 
 ## 다음에 하고 싶은 일 (우선순위 순)
 1. 실제 투구 영상으로 분석 정확도 확인·보정
-2. 만 14세 미만 회원 처리 결정(가입 제한 또는 보호자 동의 절차), 개인정보 처리방침 초안 채우기(운영자 연락처·백업 보관 기간·
-   통증 정보 같은 민감정보 별도 동의 여부를 전문가 검토) (실서비스 전 필수)
-   (내 계정·탈퇴·팀장 넘기기·가입 동의·신고·차단·Alembic·투구 수·팀 한눈에 보기·메모 고치기·컨디션 공유 선택·
-   영상 90일 정리·과제 영상 제출·코치용 비교·못 올린 영상 보관·처음 안내·AI 투구 수 참고는 완료)
-3. 운영자 신고 창구 (지금은 팀장 글을 신고해도 그 팀장에게 가요)
-4. 알림을 앱 밖(휴대폰 푸시)으로도 보내기 — 지금은 앱 안 배지·목록만 (지표 흐름 그래프·새 댓글 알림은 완료)
-5. https 배포 (PWA 설치·휴대폰 앱에 꼭 필요) — 잠깐 확인은 cloudflared 임시 터널 (README 5번).
+2. 개인정보 처리방침 전문가 검토 (백업 보관 기간, 통증 정보 같은 민감정보 별도 동의 여부) (실서비스 전 필수)
+   (만 14세 미만 가입 막기·운영자 연락처(.env)·운영자 신고 창구·웹 푸시·코치 투구 수 보기(허락한 경우)·
+   같은 날 흔들림 범위·분석 구간·한 프레임 넘기기는 완료, 2026-12)
+3. 휴대폰 앱(Capacitor) 안에서도 알림 받기 — 지금 웹 푸시는 https 브라우저·홈 화면 앱만
+4. https 배포 (PWA 설치·휴대폰 앱에 꼭 필요) — 잠깐 확인은 cloudflared 임시 터널 (README 5번).
    배포 후 휴대폰 앱 스토어 등록 (README 5-1절: 서명 키 보관, 운영자 연락처, 애플 심사 4.2)
-6. AI 코치 도우미: 외부 AI 키(OpenAI 등) 연결 — 사용자가 다시 말해 줄 때 (`app/ai/llm.py` 에 같은 모양의 클래스 추가), 실제 선수·코치 피드백으로 knowledge 문서 다듬기
+5. AI 코치 도우미: 외부 AI 키(OpenAI 등) 연결 — 사용자가 다시 말해 줄 때 (`app/ai/llm.py` 에 같은 모양의 클래스 추가), 실제 선수·코치 피드백으로 knowledge 문서 다듬기

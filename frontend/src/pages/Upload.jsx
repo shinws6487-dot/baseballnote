@@ -41,6 +41,8 @@ export default function Upload() {
   const cameraRef = useRef(null)
   const [file, setFile] = useState(null)
   const [previewUrl, setPreviewUrl] = useState('')
+  const [trim, setTrim] = useState([null, null]) // 분석할 구간 [시작초, 끝초]. null 이면 처음·끝까지
+  const previewRef = useRef(null)
   const [hand, setHand] = useState('R')
   const [pitchType, setPitchType] = useState('직구')
   const [armStyle, setArmStyle] = useState('auto')
@@ -74,7 +76,20 @@ export default function Upload() {
     }
     setError('')
     setFile(f)
+    setTrim([null, null])
     setPreviewUrl(URL.createObjectURL(f))
+  }
+
+  // 미리보기 영상의 지금 위치를 구간의 시작(0)이나 끝(1)으로 (영상 파일은 자르지 않고 그대로 올려요)
+  function markTrim(i) {
+    const t = Math.round((previewRef.current?.currentTime ?? 0) * 10) / 10
+    const next = i === 0 ? [t, trim[1]] : [trim[0], t]
+    if (next[0] != null && next[1] != null && next[1] - next[0] < 0.5) {
+      setError('구간의 끝은 시작보다 0.5초 이상 뒤여야 해요.')
+      return
+    }
+    setError('')
+    setTrim(next)
   }
 
   async function submit(e) {
@@ -82,7 +97,8 @@ export default function Upload() {
     if (!file) return
     setUploading(true)
     setError('')
-    const fields = { file, kind, hand, pitchType, armStyle, pitchCount, fatigue, pain, memo, recordedOn }
+    const fields = { file, kind, hand, pitchType, armStyle, pitchCount, fatigue, pain, memo, recordedOn,
+      trimStart: trim[0], trimEnd: trim[1] }
     try {
       const created = await uploadAnalysis(fields, setProgress)
       if (assignmentId) sessionStorage.setItem('pn_assignment', assignmentId)
@@ -191,7 +207,31 @@ export default function Upload() {
         />
         {file ? (
           <div className="card preview">
-            <video src={previewUrl} controls playsInline muted className="preview-video" />
+            <video ref={previewRef} src={previewUrl} controls playsInline muted className="preview-video" />
+            <div className="stack-sm">
+              <span className="small">
+                분석할 구간:{' '}
+                {trim[0] == null && trim[1] == null
+                  ? '영상 전체'
+                  : `${(trim[0] ?? 0).toFixed(1)}초 ~ ${trim[1] != null ? `${trim[1].toFixed(1)}초` : '끝'}`}
+              </span>
+              <div className="grid-2">
+                <button type="button" className="outline-button" onClick={() => markTrim(0)}>
+                  지금 위치부터
+                </button>
+                <button type="button" className="outline-button" onClick={() => markTrim(1)}>
+                  지금 위치까지
+                </button>
+              </div>
+              {(trim[0] != null || trim[1] != null) && (
+                <button type="button" className="text-button" onClick={() => setTrim([null, null])}>
+                  구간 지우기 (영상 전체 분석)
+                </button>
+              )}
+              <span className="muted tiny">
+                앞뒤에 다른 동작이 있으면 영상을 멈춰 투구 한 번의 앞뒤를 골라 주세요. 영상 파일은 그대로 올라가요.
+              </span>
+            </div>
             <div className="preview-row">
               <span className="small">
                 {file.name} · {(file.size / 1024 / 1024).toFixed(1)}MB

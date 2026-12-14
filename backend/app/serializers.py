@@ -63,6 +63,7 @@ def analysis_summary(a: Analysis) -> dict:
         "recorded_on": a.recorded_on.isoformat() if a.recorded_on else None,
         # 오래돼서 원본 영상을 정리했으면 그 시각 (장면 사진·지표는 남아 있어요)
         "video_deleted_at": iso(a.video_deleted_at) if a.video_deleted_at else None,
+        "trim": [a.trim_start, a.trim_end] if (a.trim_start or a.trim_end) else None,   # 분석한 구간 (초)
         "status": a.status,
         "progress": a.progress,
         "feedback_count": len(feedback),

@@ -1,6 +1,6 @@
 // 서비스 워커: 앱 화면(HTML·JS·CSS·아이콘)만 저장해 두어 홈 화면 앱이 빨리 열리게 해요.
 // 개인 정보가 담긴 /api, /media 요청은 저장하지 않고 항상 서버에서 받아요.
-const CACHE = 'pitch-note-v3' // 아이콘·화면을 바꾸면 숫자를 올려요 (예전 저장본을 지우고 새로 받게)
+const CACHE = 'pitch-note-v4' // 아이콘·화면을 바꾸면 숫자를 올려요 (예전 저장본을 지우고 새로 받게)
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((c) => c.addAll(['/', '/manifest.webmanifest'])))
@@ -39,4 +39,33 @@ self.addEventListener('fetch', (event) => {
       ),
     )
   }
+})
+
+// 휴대폰 알림(웹 푸시): 서버(app/push.py)가 보낸 알림을 화면에 띄워요. 내용은 "새 댓글이 있어요" 정도만 와요.
+self.addEventListener('push', (event) => {
+  let data = {}
+  try {
+    data = event.data ? event.data.json() : {}
+  } catch {
+    /* 모양이 다르면 기본 문구로 */
+  }
+  event.waitUntil(
+    self.registration.showNotification(data.title || '야구 노트', {
+      body: data.body || '새 알림이 있어요.',
+      icon: '/icons/icon-192.png',
+      data: { url: data.url || '/#/notifications' },
+    }),
+  )
+})
+
+// 알림을 누르면 열려 있는 앱 창으로 가고, 없으면 새로 열어요
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close()
+  const url = new URL(event.notification.data?.url || '/', location.origin).href
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((wins) => {
+      const win = wins.find((w) => w.url.startsWith(location.origin))
+      return win ? win.navigate(url).then((w) => (w || win).focus()) : self.clients.openWindow(url)
+    }),
+  )
 })

@@ -1,13 +1,15 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { listReports, resolveReport } from '../api.js'
+import { listOperatorReports, listReports, resolveReport } from '../api.js'
 import { ErrorBox, Loading, PageHeader } from '../components/Common.jsx'
 import { timeAgo } from '../format.js'
 
 const STATUS = { dismissed: '문제없음', removed: '내용 삭제' }
 
 // 팀장 전용: 팀에 들어온 신고 보기·처리. 신고한 사람 이름은 보여 주지 않아요.
-export default function TeamReports() {
+// operator 이면 운영자 화면(/admin/reports): 모든 팀에서 '팀장이 쓴 글·댓글'에 들어온 신고.
+// 운영자는 팀원이 아니라서 글로 가는 링크 대신 신고할 때 복사해 둔 내용만 봐요.
+export default function TeamReports({ operator = false }) {
   const { id } = useParams()
   const [tab, setTab] = useState('open') // open 처리 전 / done 처리함
   const [result, setResult] = useState(null) // { tab, list }: 어느 탭의 목록인지 같이 기억해요
@@ -16,13 +18,13 @@ export default function TeamReports() {
 
   useEffect(() => {
     let alive = true
-    listReports(id, tab)
+    ;(operator ? listOperatorReports(tab) : listReports(id, tab))
       .then((list) => alive && setResult({ tab, list }))
       .catch((e) => alive && setError(e.message))
     return () => {
       alive = false
     }
-  }, [id, tab, reload])
+  }, [id, tab, reload, operator])
 
   const list = result?.tab === tab ? result.list : null
 
@@ -38,7 +40,11 @@ export default function TeamReports() {
 
   return (
     <main className="page">
-      <PageHeader title="신고 처리" subtitle="팀장에게만 보여요" backTo={`/community/${id}`} />
+      {operator ? (
+        <PageHeader title="운영자 신고 처리" subtitle="팀장이 쓴 글·댓글에 들어온 신고" backTo="/account" />
+      ) : (
+        <PageHeader title="신고 처리" subtitle="팀장에게만 보여요" backTo={`/community/${id}`} />
+      )}
 
       <div className="chips" role="tablist" aria-label="신고 목록">
         {[
@@ -65,6 +71,7 @@ export default function TeamReports() {
                 <strong className="small">
                   {r.reason_label}
                   <span className="muted"> · {r.target_kind === 'post' ? '글' : '댓글'} · {r.author}</span>
+                  {operator && <span className="muted"> · {r.group_name}</span>}
                 </strong>
                 <span className="muted tiny">{timeAgo(r.created_at)}</span>
               </span>
@@ -73,7 +80,7 @@ export default function TeamReports() {
               {r.content_gone ? (
                 <span className="muted tiny">이미 지워진 {r.target_kind === 'post' ? '글' : '댓글'}이에요.</span>
               ) : (
-                r.post_id && (
+                r.post_id && !operator && (
                   <Link to={`/community/post/${r.post_id}`} className="link-text">
                     {r.target_kind === 'post' ? '글 보러 가기' : '댓글이 달린 글 보러 가기'}
                   </Link>
