@@ -15,7 +15,7 @@ def signup(client: TestClient, nickname: str = "투수") -> dict:
     username = f"u{secrets.token_hex(4)}"
     r = client.post("/api/auth/signup",
                     json={"username": username, "nickname": nickname, "password": "password123",
-                          "agree_privacy": True})
+                          "agree_privacy": True, "over_14": True})
     assert r.status_code == 201, r.text
     return {**r.json(), "username": username}
 

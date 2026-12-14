@@ -37,8 +37,16 @@ def test_signup_needs_privacy_agreement():
     body = {"username": "noagree01", "nickname": "동의안함", "password": "password123"}
     r = c.post("/api/auth/signup", json=body)
     assert r.status_code == 400 and "개인정보" in r.json()["detail"]
-    assert c.post("/api/auth/signup", json={**body, "agree_privacy": True}).status_code == 201
+    assert c.post("/api/auth/signup", json={**body, "agree_privacy": True, "over_14": True}).status_code == 201
     assert c.get("/api/account").json()["privacy_agreed_at"]          # 동의한 시각을 적어 둬요
+
+
+def test_signup_needs_over_14():
+    c = new_client()
+    body = {"username": "young0001", "nickname": "어린이", "password": "password123", "agree_privacy": True}
+    r = c.post("/api/auth/signup", json=body)
+    assert r.status_code == 400 and "14세" in r.json()["detail"]
+    assert c.post("/api/auth/signup", json={**body, "over_14": False}).status_code == 400
 
 
 # ---------------------------------------------------------------------------
@@ -265,5 +273,5 @@ def test_lookalike_nicknames_are_the_same_name():
     # 폭 없는 공백(U+200B) 같은 보이지 않는 글자는 닉네임에 아예 못 써요
     assert player.patch("/api/account/nickname", json={"nickname": "Kim​코치"}).status_code == 400
     r = new_client().post("/api/auth/signup", json={"username": "invis01", "nickname": "김‍코치",
-                                                    "password": "password123", "agree_privacy": True})
+                                                    "password": "password123", "agree_privacy": True, "over_14": True})
     assert r.status_code == 400

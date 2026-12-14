@@ -3,6 +3,7 @@ import { Navigate, useLocation } from 'react-router-dom'
 import * as api from './api.js'
 import { AuthContext, useAuth } from './authContext.js'
 import { Loading } from './components/Common.jsx'
+import { disablePush } from './webPush.js'
 
 // 앱 전체에서 "지금 로그인한 사람"을 알 수 있게 해 줘요.
 // user: undefined = 확인 중, null = 로그인 안 함, {id, nickname} = 로그인함
@@ -21,10 +22,11 @@ export function AuthProvider({ children }) {
     async login(username, password) {
       setUser(await api.login(username, password))
     },
-    async signup(username, nickname, password, agreePrivacy) {
-      setUser(await api.signup(username, nickname, password, agreePrivacy))
+    async signup(username, nickname, password, agreePrivacy, over14) {
+      setUser(await api.signup(username, nickname, password, agreePrivacy, over14))
     },
     async logout() {
+      await disablePush().catch(() => {}) // 이 기기로 다음 사람에게 내 알림이 가지 않게 (로그인 상태일 때 끊어야 해요)
       await api.logout().catch(() => {})
       setUser(null)
     },

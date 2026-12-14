@@ -168,6 +168,14 @@ function SyncVideos({ before, after }) {
     })
   }
 
+  // 두 영상을 같이 한 프레임씩 (영상마다 fps 가 달라도 각자 한 장면씩)
+  function stepFrame(dir) {
+    stop()
+    each((v, k) => {
+      v.currentTime = Math.max(0, v.currentTime + dir / ((k === 'before' ? before : after).quality?.fps || 30))
+    })
+  }
+
   function changeSpeed(s) {
     setSpeed(s)
     each((v) => {
@@ -209,6 +217,12 @@ function SyncVideos({ before, after }) {
         </button>
         <button type="button" className="outline-button" onClick={jumpToRelease}>
           {keyName} 장면으로
+        </button>
+        <button type="button" className="outline-button" onClick={() => stepFrame(-1)}>
+          ◀ 한 프레임
+        </button>
+        <button type="button" className="outline-button" onClick={() => stepFrame(1)}>
+          한 프레임 ▶
         </button>
       </div>
       <p className="muted tiny">

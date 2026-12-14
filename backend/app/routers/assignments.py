@@ -15,10 +15,11 @@ import uuid
 from datetime import date
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from pydantic import BaseModel
 from sqlmodel import Session, select
 
+from .. import push
 from ..access import is_staff, membership, my_group_ids, require_member, require_staff
 from ..db import get_session
 from ..models import Analysis, Assignment, Group, Membership, Post, User, now_utc
@@ -82,7 +83,7 @@ def _batches(db: Session, rows: list[Assignment]) -> list[dict]:
 
 
 @router.post("/groups/{group_id}/assignments", status_code=201)
-def create_assignment(group_id: int, body: AssignmentIn, user: User = Depends(current_user),
+def create_assignment(group_id: int, body: AssignmentIn, background: BackgroundTasks, user: User = Depends(current_user),
                       db: Session = Depends(get_session)):
     require_staff(db, group_id, user)
     title, text = body.title.strip(), body.body.strip()
@@ -110,6 +111,7 @@ def create_assignment(group_id: int, body: AssignmentIn, user: User = Depends(cu
     for r in rows:
         db.add(r)
     db.commit()
+    background.add_task(push.notify, {r.assignee_id for r in rows} - {user.id}, "새 과제가 왔어요.", "/#/assignments")
     return _batches(db, rows)[0]
 
 

@@ -78,6 +78,14 @@ function MemberRow({ m, recentDays, groupId }) {
 
       <div className="overview-facts tiny">
         <span>최근 {recentDays}일 공유 {m.shared_recent}개</span>
+        {/* workload 는 선수가 투구 수 화면에서 이 팀에 '코치에게 보여 주기'를 켰을 때만 와요 */}
+        {m.workload && (
+          <span>
+            투구 수 최근 7일 {m.workload.sum7}구
+            {m.workload.known_days7 < 7 && ` (${7 - m.workload.known_days7}일 기록 없음)`} · 마지막 투구{' '}
+            {m.workload.days_since_last == null ? '없음' : m.workload.days_since_last === 0 ? '오늘' : `${m.workload.days_since_last}일 전`}
+          </span>
+        )}
         <span>
           과제 {m.tasks_open}개 남음 · {m.tasks_done}개 했어요
           {m.tasks_overdue > 0 && <strong className="overdue"> · 마감 지남 {m.tasks_overdue}</strong>}

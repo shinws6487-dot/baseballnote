@@ -53,6 +53,7 @@ export default function App() {
         <Route path="/assignments" element={guard(<MyAssignments />)} />
         <Route path="/community/:id/assignments" element={guard(<TeamAssignments />)} />
         <Route path="/community/:id/reports" element={guard(<TeamReports />)} />
+        <Route path="/admin/reports" element={guard(<TeamReports operator />)} />
         <Route path="/community/:id/overview" element={guard(<TeamOverview />)} />
         <Route path="/community/:id/compare/:userId" element={guard(<TeamCompare />)} />
 

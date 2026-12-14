@@ -14,10 +14,11 @@ import math
 import secrets
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
 from pydantic import BaseModel
 from sqlmodel import Session, func, select
 
+from .. import push
 from ..access import blocked_ids, membership, require_member, require_owner
 from ..analysis import MOMENT_KEYS
 from ..batting import SWING_MOMENT_KEYS
@@ -103,7 +104,8 @@ def group_out(db: Session, g: Group, my_role: str) -> dict:
         "created_at": iso(g.created_at),
         # 처리 안 한 신고 수 (팀장에게만. 다른 사람에게는 None)
         "open_reports": db.exec(select(func.count()).select_from(Report)
-                                .where(Report.group_id == g.id, Report.status == "open")).one()
+                                .where(Report.group_id == g.id, Report.status == "open",
+                                       Report.to_operator == False)).one()  # noqa: E712 (운영자에게 간 신고는 빼요)
         if my_role == "owner" else None,
     }
 
@@ -487,7 +489,7 @@ def toggle_like(post_id: int, user: User = Depends(current_user), db: Session = 
 # 댓글
 # ---------------------------------------------------------------------------
 @router.post("/posts/{post_id}/comments", status_code=201)
-def add_comment(post_id: int, body: CommentIn, user: User = Depends(current_user),
+def add_comment(post_id: int, body: CommentIn, background: BackgroundTasks, user: User = Depends(current_user),
                 db: Session = Depends(get_session)):
     post, _ = _require_post(db, post_id, user)
     text = body.body.strip()
@@ -505,6 +507,11 @@ def add_comment(post_id: int, body: CommentIn, user: User = Depends(current_user
     db.add(c)
     db.commit()
     db.refresh(c)
+    # 휴대폰 알림: 글쓴이 + 이 글에 댓글을 단 사람 (알림 목록과 같은 대상, 지금 팀원만)
+    talked = set(db.exec(select(Comment.author_id).where(Comment.post_id == post_id)).all())
+    members = set(db.exec(select(Membership.user_id).where(Membership.group_id == post.group_id)).all())
+    background.add_task(push.notify, ((talked | {post.author_id}) & members) - {user.id},
+                        "내 글이나 내가 댓글 단 글에 새 댓글이 있어요.", f"/#/community/post/{post_id}", user.id)
     return comment_out(db, c, user, roles_in(db, post.group_id))
 
 

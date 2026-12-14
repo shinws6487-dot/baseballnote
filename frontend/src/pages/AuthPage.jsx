@@ -25,6 +25,7 @@ export default function AuthPage({ mode }) {
   const [password, setPassword] = useState('')
   const [password2, setPassword2] = useState('')
   const [agree, setAgree] = useState(false) // 개인정보 처리방침 동의 (가입할 때만)
+  const [over14, setOver14] = useState(false) // 만 14세 이상 확인 (14세 미만은 보호자 동의가 필요해서 가입을 막아요)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
@@ -41,9 +42,13 @@ export default function AuthPage({ mode }) {
       setError('개인정보 처리방침에 동의해야 가입할 수 있어요.')
       return
     }
+    if (isSignup && !over14) {
+      setError('만 14세 이상만 가입할 수 있어요.')
+      return
+    }
     setBusy(true)
     try {
-      if (isSignup) await signup(username, nickname, password, agree)
+      if (isSignup) await signup(username, nickname, password, agree, over14)
       else await login(username, password)
       navigate(next, { replace: true })
     } catch (err) {
@@ -133,6 +138,10 @@ export default function AuthPage({ mode }) {
             <label className="check">
               <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} />
               개인정보 처리방침을 읽었고 동의해요 (필수)
+            </label>
+            <label className="check">
+              <input type="checkbox" checked={over14} onChange={(e) => setOver14(e.target.checked)} />
+              만 14세 이상이에요 (필수)
             </label>
           </div>
         )}

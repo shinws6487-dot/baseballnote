@@ -40,6 +40,8 @@ async def create_analysis(
     pain: str = Form("0", description="통증이 있었으면 1"),
     memo: str = Form(""),
     recorded_on: str = Form("", description="촬영한 날 YYYY-MM-DD (선택, 비우면 올린 날)"),
+    trim_start: str = Form("", description="분석 시작 (초, 선택)"),
+    trim_end: str = Form("", description="분석 끝 (초, 선택)"),
     user: User = Depends(current_user),
     db: Session = Depends(get_session),
 ):
@@ -70,6 +72,14 @@ async def create_analysis(
         except ValueError:
             raise HTTPException(400, "촬영한 날은 2026-12-01 같은 날짜로 적어 주세요.") from None
         _check_recorded_on(shot_day)
+    try:
+        t0 = float(trim_start) if trim_start.strip() else None
+        t1 = float(trim_end) if trim_end.strip() else None
+    except ValueError:
+        raise HTTPException(400, "분석 구간은 초 단위 숫자로 보내 주세요.") from None
+    if (t0 is not None and not 0 <= t0 < 600) or (t1 is not None and not 0 < t1 <= 600) \
+            or (t0 is not None and t1 is not None and t1 - t0 < 0.5):
+        raise HTTPException(400, "분석 구간은 0.5초 이상, 시작이 끝보다 앞이어야 해요.")
 
     # 파일 이름은 사용자가 보낸 이름 대신 무작위 이름으로 저장해요 (보안).
     stored = f"{uuid.uuid4().hex}{ext}"
@@ -87,7 +97,7 @@ async def create_analysis(
 
     a = Analysis(user_id=user.id, video_file=stored, kind=kind, hand=hand, pitch_type=pitch_type,
                  chosen_arm_style=arm_style, pitch_count=count, fatigue=fatigue or None,
-                 pain=pain == "1", memo=memo.strip(), recorded_on=shot_day)
+                 pain=pain == "1", memo=memo.strip(), recorded_on=shot_day, trim_start=t0, trim_end=t1)
     db.add(a)
     db.commit()
     db.refresh(a)

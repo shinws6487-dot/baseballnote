@@ -8,6 +8,9 @@
 
 앱의 방향대로 '몇 개까지 던져도 된다'는 정답은 말하지 않아요.
 나이·팀·대회 규정에 따라 다르니, 숫자(사실)만 보여 주고 판단은 선수·코치가 해요.
+
+코치에게 보여 주기: 선수가 팀마다 직접 켠 경우만(Membership.share_workload, 기본 꺼짐)
+그 팀의 팀장·코치가 '팀 한눈에 보기'에서 요약 숫자(최근 7일·마지막 투구일)를 봐요. 날짜별 메모는 안 보여요.
 """
 from __future__ import annotations
 
@@ -17,8 +20,9 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlmodel import Session, select
 
+from ..access import require_member
 from ..db import get_session
-from ..models import Analysis, PitchDay, User, now_utc
+from ..models import Analysis, Group, Membership, PitchDay, User, now_utc
 from ..security import current_user
 
 router = APIRouter(prefix="/api/workload", tags=["workload"])
@@ -108,8 +112,12 @@ def summarize(days: list[dict], today: date) -> dict:
     }
 
 
-@router.get("")
-def my_workload(user: User = Depends(current_user), db: Session = Depends(get_session)):
+class ShareIn(BaseModel):
+    share: bool
+
+
+def workload_of(db: Session, user: User) -> dict:
+    """최근 28일 하루하루 투구 수와 요약 숫자 (내 화면, 그리고 허락한 팀의 코치 화면에서 같이 써요)."""
     today = today_kst()
     start = today - timedelta(days=WINDOW - 1)
     found = daily_pitches(db, user, start, today)
@@ -121,6 +129,24 @@ def my_workload(user: User = Depends(current_user), db: Session = Depends(get_se
                      "source": info["source"] if info else None, "note": info["note"] if info else "",
                      "video_count": info["video_count"] if info else 0})
     return {"today": today.isoformat(), "days": days, **summarize(days, today)}
+
+
+@router.get("")
+def my_workload(user: User = Depends(current_user), db: Session = Depends(get_session)):
+    rows = db.exec(select(Membership, Group).join(Group, Group.id == Membership.group_id)
+                   .where(Membership.user_id == user.id).order_by(Group.name)).all()
+    shares = [{"group_id": g.id, "name": g.name, "share": m.share_workload} for m, g in rows]
+    return {**workload_of(db, user), "shares": shares}
+
+
+@router.put("/share/{group_id}")
+def set_share(group_id: int, body: ShareIn, user: User = Depends(current_user), db: Session = Depends(get_session)):
+    """이 팀의 팀장·코치에게 내 투구 수 요약을 보여 줄지 (내가 직접 켜고 꺼요)."""
+    _, m = require_member(db, group_id, user)
+    m.share_workload = body.share
+    db.add(m)
+    db.commit()
+    return {"group_id": group_id, "share": m.share_workload}
 
 
 def _check_day(day: date) -> None:

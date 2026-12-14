@@ -14,12 +14,14 @@
 """
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel
 from sqlmodel import Session, select
 
+from .. import push
 from ..access import blocked_ids, my_group_ids
 from ..db import get_session
-from ..models import Assignment, Comment, Group, Membership, Post, Report, User, now_utc
+from ..models import Assignment, Comment, Group, Membership, Post, PushSubscription, Report, User, now_utc
 from ..security import current_user
 from ..serializers import iso
 
@@ -108,7 +110,8 @@ def list_notifications(user: User = Depends(current_user), db: Session = Depends
     owned = db.exec(select(Membership.group_id).where(Membership.user_id == user.id,
                                                       Membership.role == "owner")).all()
     if owned:
-        reports = db.exec(select(Report).where(Report.group_id.in_(owned), Report.status == "open")
+        reports = db.exec(select(Report).where(Report.group_id.in_(owned), Report.status == "open",
+                                               Report.to_operator == False)  # noqa: E712 (운영자에게 간 신고는 빼요)
                           .order_by(Report.created_at.desc()).limit(MAX_ITEMS)).all()
         for r in reports:
             is_new = seen is None or _aware(r.created_at) > seen
@@ -134,3 +137,47 @@ def mark_read(user: User = Depends(current_user), db: Session = Depends(get_sess
     user.notifications_seen_at = now_utc()
     db.add(user)
     db.commit()
+
+
+# ---------------------------------------------------------------------------
+# 웹 푸시 (앱을 닫아 둬도 휴대폰에 알림) — 보내는 일은 app/push.py
+# ---------------------------------------------------------------------------
+class PushKeys(BaseModel):
+    p256dh: str
+    auth: str
+
+
+class PushIn(BaseModel):
+    endpoint: str
+    keys: PushKeys | None = None      # 끌 때는 endpoint 만 보내요
+
+
+@router.get("/push")
+def push_info(user: User = Depends(current_user)):
+    """화면이 알림 켜기 버튼을 보여 줄지 정해요 (열쇠가 없으면 서버가 푸시를 못 보내요)."""
+    return {"enabled": push.enabled(), "public_key": push.config.VAPID_PUBLIC_KEY or None}
+
+
+@router.post("/push", status_code=201)
+def push_subscribe(body: PushIn, user: User = Depends(current_user), db: Session = Depends(get_session)):
+    if not push.enabled():
+        raise HTTPException(503, "이 서버는 아직 휴대폰 알림을 보낼 수 없어요.")
+    if body.keys is None or not push.allowed_endpoint(body.endpoint) or len(body.endpoint) > 1000 \
+            or not (0 < len(body.keys.p256dh) <= 200 and 0 < len(body.keys.auth) <= 100):
+        raise HTTPException(400, "알림 구독 정보가 올바르지 않아요.")
+    row = db.exec(select(PushSubscription).where(PushSubscription.endpoint == body.endpoint)).first()
+    row = row or PushSubscription(endpoint=body.endpoint, user_id=user.id, p256dh="", auth="")
+    # 같은 기기에서 다른 아이디로 로그인했으면 이제 그 사람 알림만 가요
+    row.user_id, row.p256dh, row.auth = user.id, body.keys.p256dh, body.keys.auth
+    db.add(row)
+    db.commit()
+    return {"subscribed": True}
+
+
+@router.post("/push/remove", status_code=204)
+def push_unsubscribe(body: PushIn, user: User = Depends(current_user), db: Session = Depends(get_session)):
+    row = db.exec(select(PushSubscription).where(PushSubscription.endpoint == body.endpoint,
+                                                 PushSubscription.user_id == user.id)).first()
+    if row:
+        db.delete(row)
+        db.commit()

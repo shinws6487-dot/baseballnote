@@ -33,8 +33,8 @@ async function request(path, { method = 'GET', json, ...rest } = {}) {
 export const me = () => request('/api/auth/me')
 export const login = (username, password) => request('/api/auth/login', { method: 'POST', json: { username, password } })
 // agreePrivacy: 개인정보 처리방침 동의 체크 (서버가 동의 없이는 가입을 막아요)
-export const signup = (username, nickname, password, agreePrivacy) =>
-  request('/api/auth/signup', { method: 'POST', json: { username, nickname, password, agree_privacy: agreePrivacy } })
+export const signup = (username, nickname, password, agreePrivacy, over14) =>
+  request('/api/auth/signup', { method: 'POST', json: { username, nickname, password, agree_privacy: agreePrivacy, over_14: over14 } })
 export const logout = () => request('/api/auth/logout', { method: 'POST' })
 
 // ----- 내 계정 -----
@@ -78,7 +78,10 @@ export const getComparison = (before, after) => request(`/api/compare?before=${b
 // 영상 업로드는 진행률을 보여 주려고 XMLHttpRequest 를 써요 (fetch 는 업로드 진행률을 못 알려 줘요).
 // recordedOn: 촬영한 날 'YYYY-MM-DD' (누적 투구 수를 찍은 날로 세요)
 // 인터넷이 끊겨 실패하면 err.network = true 예요 (Upload 화면이 영상을 휴대폰에 보관해 두고 나중에 다시 올려요).
-export function uploadAnalysis({ file, kind, hand, pitchType, armStyle, pitchCount, fatigue, pain, memo, recordedOn }, onProgress) {
+export function uploadAnalysis(
+  { file, kind, hand, pitchType, armStyle, pitchCount, fatigue, pain, memo, recordedOn, trimStart, trimEnd },
+  onProgress,
+) {
   return new Promise((resolve, reject) => {
     const form = new FormData()
     form.append('video', file)
@@ -91,6 +94,8 @@ export function uploadAnalysis({ file, kind, hand, pitchType, armStyle, pitchCou
     form.append('pain', pain ? '1' : '0')
     form.append('memo', memo)
     form.append('recorded_on', recordedOn ?? '')
+    form.append('trim_start', trimStart ?? '') // 분석할 구간 (초). 비우면 영상 처음·끝
+    form.append('trim_end', trimEnd ?? '')
 
     const xhr = new XMLHttpRequest()
     xhr.open('POST', '/api/analyses')
@@ -188,6 +193,11 @@ export const reportPost = (postId, reason, detail = '') =>
 export const reportComment = (commentId, reason, detail = '') =>
   request(`/api/comments/${commentId}/report`, { method: 'POST', json: { reason, detail } })
 // 팀장만: status = 'open' 처리 전 / 'done' 처리함
+export const getPushInfo = () => request('/api/notifications/push') // { enabled, public_key }
+export const subscribePush = (sub) => request('/api/notifications/push', { method: 'POST', json: sub })
+export const unsubscribePush = (endpoint) => request('/api/notifications/push/remove', { method: 'POST', json: { endpoint } })
+export const getSite = () => request('/api/site') // 운영자 이름·연락처 (로그인 없이)
+export const listOperatorReports = (status = 'open') => request(`/api/admin/reports?status=${status}`)
 export const listReports = (groupId, status = 'open') => request(`/api/groups/${groupId}/reports?status=${status}`)
 // action: 'dismiss' 문제없음 / 'remove' 내용 삭제
 export const resolveReport = (reportId, action) =>
@@ -201,4 +211,6 @@ export const getWorkload = () => request('/api/workload')
 // day: 'YYYY-MM-DD' (한국 날짜), pitches: 0 이면 쉰 날
 export const setPitchDay = (day, pitches, note = '') =>
   request(`/api/workload/${day}`, { method: 'PUT', json: { pitches, note } })
+export const setWorkloadShare = (groupId, share) =>
+  request(`/api/workload/share/${groupId}`, { method: 'PUT', json: { share } })
 export const clearPitchDay = (day) => request(`/api/workload/${day}`, { method: 'DELETE' })

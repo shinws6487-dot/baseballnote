@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { MomentChips } from './Common.jsx'
 import { deltaText, formatValue, metricsFor, momentLabel } from '../format.js'
 
@@ -6,7 +6,16 @@ import { deltaText, formatValue, metricsFor, momentLabel } from '../format.js'
 export function AnalysisViewer({ analysis, moment, onMomentChange }) {
   const [showVideo, setShowVideo] = useState(false)
   const [videoError, setVideoError] = useState(false)
+  const videoRef = useRef(null)
   const m = analysis.moments?.[moment]
+
+  // 한 프레임씩 넘기기: 영상의 1초당 장면 수(fps)로 나눠 아주 조금씩 옮겨요
+  function stepFrame(dir) {
+    const v = videoRef.current
+    if (!v) return
+    v.pause()
+    v.currentTime = Math.max(0, v.currentTime + dir / (analysis.quality?.fps || 30))
+  }
 
   return (
     <div className="viewer-block">
@@ -16,6 +25,7 @@ export function AnalysisViewer({ analysis, moment, onMomentChange }) {
             <p className="viewer-msg">이 기기에서 재생할 수 없는 영상 형식이에요. 장면 보기로 확인해 주세요.</p>
           ) : (
             <video
+              ref={videoRef}
               src={analysis.video_url}
               controls
               playsInline
@@ -44,6 +54,21 @@ export function AnalysisViewer({ analysis, moment, onMomentChange }) {
       </div>
       <div className="viewer-controls">
         {!showVideo && <MomentChips value={moment} onChange={onMomentChange} kind={analysis.kind} />}
+        {showVideo && !videoError && (
+          <div className="grid-2">
+            <button type="button" className="outline-button" onClick={() => stepFrame(-1)}>
+              ◀ 한 프레임
+            </button>
+            <button type="button" className="outline-button" onClick={() => stepFrame(1)}>
+              한 프레임 ▶
+            </button>
+          </div>
+        )}
+        {analysis.trim && (
+          <span className="tiny muted">
+            분석한 구간: {(analysis.trim[0] ?? 0).toFixed(1)}초 ~ {analysis.trim[1] != null ? `${analysis.trim[1].toFixed(1)}초` : '끝'}
+          </span>
+        )}
         {analysis.video_url && (
           <button type="button" className="text-button" onClick={() => setShowVideo((v) => !v)}>
             {showVideo ? '장면별로 보기' : '원본 영상 보기'}

@@ -63,6 +63,18 @@ MODEL_URL = (
 # 투구 영상은 몸의 움직임이 담긴 신체 정보라 오래 들고 있지 않으려고요. 0 이면 정리하지 않아요.
 VIDEO_RETENTION_DAYS = int(os.environ.get("PITCH_NOTE_VIDEO_RETENTION_DAYS", "90"))
 
+# 운영자 (개인정보 처리방침에 나오는 개인정보 보호책임자). 비어 있으면 화면에 '준비 중'으로 나와요.
+OPERATOR_NAME = os.environ.get("PITCH_NOTE_OPERATOR_NAME", "").strip()
+OPERATOR_CONTACT = os.environ.get("PITCH_NOTE_OPERATOR_CONTACT", "").strip()
+# 운영자 계정 아이디 (쉼표로 여러 개). 팀장이 쓴 글·댓글의 신고는 팀장 대신 이 사람들이 처리해요 (routers/safety.py).
+ADMIN_USERNAMES = {u.strip().lower() for u in os.environ.get("PITCH_NOTE_ADMINS", "").split(",") if u.strip()}
+
+# 웹 푸시 알림 열쇠 (python scripts/make_vapid_keys.py 로 만들어 .env 에 넣어요). 비어 있으면 푸시는 꺼져요.
+VAPID_PUBLIC_KEY = os.environ.get("PITCH_NOTE_VAPID_PUBLIC_KEY", "").strip()
+VAPID_PRIVATE_KEY = os.environ.get("PITCH_NOTE_VAPID_PRIVATE_KEY", "").strip()
+# 푸시 서비스(구글·애플)가 문제 있을 때 연락할 주소. mailto:메일 또는 https://사이트
+VAPID_SUBJECT = os.environ.get("PITCH_NOTE_VAPID_SUBJECT", "").strip() or "mailto:admin@example.invalid"
+
 # 업로드 제한
 ALLOWED_EXTENSIONS = {".mp4", ".mov", ".m4v", ".avi", ".webm"}
 MAX_UPLOAD_MB = 200

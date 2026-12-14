@@ -30,6 +30,7 @@ erDiagram
     USER |o--o{ REPORT : "신고한 사람·신고된 사람 (탈퇴하면 NULL)"
     USER ||--o{ BLOCK : "차단한 사람(blocker)·차단된 사람(blocked)"
     USER ||--o{ PITCHDAY : "하루 투구 수"
+    USER ||--o{ PUSHSUBSCRIPTION : "휴대폰 알림 받는 기기"
 
     USER {
         int id PK
@@ -56,6 +57,8 @@ erDiagram
         bool pain
         date recorded_on "촬영한 날 (누적 투구 수, 비면 올린 날)"
         datetime video_deleted_at "90일 지나 원본 영상을 정리한 시각"
+        float trim_start "분석할 구간 시작(초, 없으면 처음)"
+        float trim_end "분석할 구간 끝(초, 없으면 끝)"
         string status "CHECK queued·processing·done·failed"
         int progress "CHECK 0~100"
         string metrics_json "지표 4개"
@@ -76,6 +79,7 @@ erDiagram
         int group_id FK "UNIQUE(group_id, user_id)"
         int user_id FK
         string role "CHECK owner·coach·member"
+        bool share_workload "이 팀 코치에게 투구 수 요약 보여 주기 (기본 0)"
     }
     POST {
         int id PK
@@ -119,6 +123,7 @@ erDiagram
         string reason "CHECK spam·abuse·privacy·other"
         string excerpt "신고할 때의 내용 앞부분"
         string status "CHECK open·dismissed·removed"
+        bool to_operator "팀장이 쓴 글·댓글이면 운영자가 처리 (기본 0)"
     }
     BLOCK {
         int id PK
@@ -131,6 +136,13 @@ erDiagram
         date day "한국 날짜"
         int pitches "CHECK 0~500 (0 = 쉰 날)"
         string note
+    }
+    PUSHSUBSCRIPTION {
+        int id PK
+        int user_id FK
+        string endpoint UK "알림 서비스(구글·애플·모질라)가 정한 기기 주소"
+        string p256dh "알림 암호화 열쇠"
+        string auth
     }
 ```
 
@@ -158,6 +170,6 @@ erDiagram
 | 규칙 | 어디에 | 막는 것 |
 | --- | --- | --- |
 | PRIMARY KEY | 모든 표의 `id` (`AuthSession` 은 `token`) | 같은 번호 두 번 |
-| UNIQUE | `User.username`, `Group.invite_code`, `Membership(group_id, user_id)`, `PostLike(post_id, user_id)`, `Block(blocker_id, blocked_id)`, `PitchDay(user_id, day)` | 같은 아이디, 같은 팀에 두 번 가입, 좋아요 두 번, 같은 날 투구 수 두 줄 |
+| UNIQUE | `User.username`, `Group.invite_code`, `Membership(group_id, user_id)`, `PostLike(post_id, user_id)`, `Block(blocker_id, blocked_id)`, `PitchDay(user_id, day)`, `PushSubscription.endpoint` | 같은 아이디, 같은 팀에 두 번 가입, 좋아요 두 번, 같은 날 투구 수 두 줄 |
 | FOREIGN KEY | `*_id` 칸들 | 없는 팀에 글쓰기, 지운 글에 댓글 남기기. SQLite 는 `PRAGMA foreign_keys=ON` 을 켜야 검사해요 (`db.py`) |
 | CHECK | `Analysis.kind·hand·status·progress`, `Group.kind`, `Membership.role`, `Report.target_kind·reason·status`, `PitchDay.pitches` | 정해진 값이 아닌 것. 새 표는 마이그레이션이 붙여 줘요. 이미 있는 표에 새로 붙이려면 마이그레이션 파일에 직접 써야 해요 (`backend/migrations/README.md`) |

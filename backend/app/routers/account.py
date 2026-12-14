@@ -24,11 +24,12 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel
 from sqlmodel import Session, func, or_, select
 
+from ..access import is_admin
 from ..config import SESSION_COOKIE
 from ..names import has_invisible
 from ..db import get_session
 from ..models import (Analysis, Assignment, AuthSession, Block, Comment, Group, Membership, Post, PostLike,
-                      PitchDay, Report, User)
+                      PitchDay, PushSubscription, Report, User)
 from ..ratelimit import FailureLimiter
 from ..security import current_user, hash_password, verify_password
 from ..serializers import iso
@@ -89,6 +90,7 @@ def my_account(user: User = Depends(current_user), db: Session = Depends(get_ses
         "nickname": user.nickname,
         "created_at": iso(user.created_at),
         "privacy_agreed_at": iso(user.privacy_agreed_at) if user.privacy_agreed_at else None,
+        "is_admin": is_admin(user),               # 운영자면 '운영자 신고 처리' 화면으로 가는 길을 보여 줘요
         "analysis_count": analyses,
         "team_count": teams,
         # 다른 팀원이 있는 팀의 팀장이면 탈퇴 전에 팀장을 넘겨야 해요
@@ -189,9 +191,11 @@ def delete_account(body: DeleteIn, response: Response, user: User = Depends(curr
         files += remove_analysis(db, a)
     db.flush()
 
-    # 5) 직접 적은 투구 수, 로그인 세션 → 마지막으로 나
+    # 5) 직접 적은 투구 수, 휴대폰 알림 구독, 로그인 세션 → 마지막으로 나
     for d in db.exec(select(PitchDay).where(PitchDay.user_id == user.id)).all():
         db.delete(d)
+    for p in db.exec(select(PushSubscription).where(PushSubscription.user_id == user.id)).all():
+        db.delete(p)
     for s in db.exec(select(AuthSession).where(AuthSession.user_id == user.id)).all():
         db.delete(s)
     db.flush()

@@ -2,7 +2,8 @@
 
 개인정보 규칙을 그대로 지켜요: '내 기록은 나만, 팀에 공유한 기록은 그 팀원만'.
 그래서 이 화면은 코치가 이미 볼 수 있는 것만 모아 보여 줘요.
-- 이 팀에 '공유한' 기록 (공유하지 않은 기록·투구 수 기록은 절대 안 나와요)
+- 이 팀에 '공유한' 기록 (공유하지 않은 기록은 절대 안 나와요)
+- 투구 수는 선수가 이 팀에 '코치에게 보여 주기'를 켠 경우만 요약 숫자로 (routers/workload.py)
   통증 여부는 선수가 공유할 때 '컨디션·메모도 같이 보여 주기'를 고른 경우만 보여요.
 - 이 팀의 과제 현황
 - 이 팀에서 마지막으로 글·댓글을 쓴 때
@@ -22,7 +23,7 @@ from ..models import Analysis, Assignment, Comment, Membership, Post, User, now_
 from ..security import current_user
 from ..serializers import analysis_detail, files_missing, iso, user_out
 from .community import ROLE_ORDER
-from .workload import today_kst
+from .workload import today_kst, workload_of
 
 router = APIRouter(prefix="/api", tags=["overview"])
 
@@ -53,6 +54,12 @@ def _latest_shared(db: Session, group_id: int, user_id: int) -> dict | None:
                          and (shown or c["title"] not in CONDITION_CARD_TITLES)][:3],
         "pain": bool(a.pain) if shown else None,       # None = 선수가 컨디션을 공유하지 않음
     }
+
+
+def _workload_summary(db: Session, u: User) -> dict:
+    """선수가 허락한 경우만: 투구 수 요약 숫자 (날짜별 메모는 빼요)."""
+    w = workload_of(db, u)
+    return {k: w[k] for k in ("sum7", "known_days7", "last_throw", "days_since_last", "streak")}
 
 
 def _last_activity(db: Session, group_id: int, user_id: int):
@@ -94,6 +101,7 @@ def team_overview(group_id: int, user: User = Depends(current_user), db: Session
             "tasks_open": len(open_tasks),
             "tasks_done": len(tasks) - len(open_tasks),
             "tasks_overdue": sum(1 for t in open_tasks if t.due_date and t.due_date < today),
+            "workload": _workload_summary(db, u) if m.share_workload else None,   # None = 보여 주기 꺼짐
         })
     return {"group": {"id": g.id, "name": g.name}, "recent_days": RECENT_DAYS, "members": members}
 

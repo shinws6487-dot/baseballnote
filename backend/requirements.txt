@@ -6,6 +6,7 @@ mediapipe==1.2.3
 opencv-python-headless==5.0.0.93
 numpy==2.5.3
 alembic==1.20.1        # DB 표 모양 바꾸기(마이그레이션)
+pywebpush==2.5.0       # 웹 푸시 알림 (app/push.py)
 
 # 테스트용
 pytest

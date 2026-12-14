@@ -173,6 +173,7 @@ function TrendCard({ metric, rows }) {
         최근 <strong className="num">{formatValue(last.v, metric.unit)}</strong>
         <span className="muted"> · 처음 기록보다 {formatDelta(last.v - first.v, metric.unit)}</span>
       </p>
+      <SameDaySpread points={points} metric={metric} />
       <svg viewBox={`0 0 ${W} ${H}`} className="trend-chart" role="img"
         aria-label={`${metric.label} 흐름: ${points.map((p) => `${shortDate(p.a.created_at)} ${formatValue(p.v, metric.unit)}`).join(', ')}`}>
         {ticks.map((t) => (
@@ -265,5 +266,28 @@ function TrendTable({ rows, kind }) {
         </tbody>
       </table>
     </div>
+  )
+}
+
+// 같은 날 여러 번 찍은 기록의 '흔들림 범위' (가장 작은 값~가장 큰 값). 점수는 매기지 않고 범위만 보여 줘요.
+// 날짜는 촬영한 날(없으면 올린 날). 그런 날이 여러 날이면 가장 최근 날을 보여 줘요.
+function SameDaySpread({ points, metric }) {
+  const byDay = {}
+  for (const p of points) {
+    const day = p.a.recorded_on ?? new Date(p.a.created_at).toLocaleDateString('sv-SE') // sv-SE = YYYY-MM-DD
+    ;(byDay[day] ??= []).push(p.v)
+  }
+  const days = Object.entries(byDay)
+    .filter(([, vs]) => vs.length >= 2)
+    .sort(([a], [b]) => a.localeCompare(b))
+  if (!days.length) return null
+  const [day, vs] = days.at(-1)
+  const lo = Math.min(...vs)
+  const hi = Math.max(...vs)
+  return (
+    <p className="small muted">
+      같은 날 흔들림: {day.slice(5).replace('-', '.')} {vs.length}개 {formatValue(lo, metric.unit)}~{formatValue(hi, metric.unit)}{' '}
+      (폭 {formatValue(hi - lo, metric.unit)}){days.length > 1 && ` · 여러 번 찍은 날 ${days.length}일`}
+    </p>
   )
 }

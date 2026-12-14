@@ -1,6 +1,8 @@
 """회원가입 · 로그인 · 로그아웃 · 내 정보. (닉네임·비밀번호 바꾸기, 탈퇴는 account.py)
 
-회원가입은 개인정보 처리방침 동의(agree_privacy)가 있어야 해요. 동의한 시각을 User 에 적어 둬요.
+회원가입은 개인정보 처리방침 동의(agree_privacy)와 '만 14세 이상' 확인(over_14)이 있어야 해요.
+동의한 시각을 User 에 적어 둬요 (둘 다 체크해야 가입되니, 이 시각이 나이 확인 시각이기도 해요).
+만 14세 미만은 보호자 동의가 필요한데 보호자 확인 수단이 없어서 가입을 막기로 했어요 (2026-12 사용자 결정).
 
 무작위 대입을 막는 횟수 제한 (서버 메모리에 세요. 서버를 다시 켜면 처음부터 세요)
 - 로그인: 틀린 횟수를 세 가지로 세요. 맞으면 안 세요.
@@ -62,6 +64,7 @@ class SignupIn(BaseModel):
     nickname: str
     password: str
     agree_privacy: bool = False   # 개인정보 처리방침 동의 (화면의 체크 상자)
+    over_14: bool = False         # 만 14세 이상이에요 (화면의 체크 상자)
 
 
 class LoginIn(BaseModel):
@@ -83,6 +86,8 @@ def signup(body: SignupIn, request: Request, response: Response, db: Session = D
         raise HTTPException(400, "비밀번호는 8자 이상이에요.")
     if not body.agree_privacy:
         raise HTTPException(400, "개인정보 처리방침에 동의해야 가입할 수 있어요.")
+    if not body.over_14:
+        raise HTTPException(400, "만 14세 이상만 가입할 수 있어요.")
 
     # 계정을 계속 새로 만들어 제한을 피하지 못하게, 같은 IP 의 가입 수를 세요 (입력 오류는 안 세요).
     ip_key = _ip_key(request)
