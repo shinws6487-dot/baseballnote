@@ -65,6 +65,10 @@ export const aiChat = ({ question, analysisId = null, history = [] }) =>
 
 // 내 완료 기록 CSV 파일 주소 (링크로 열면 로그인 쿠키가 같이 가서 바로 내려받아져요)
 export const exportCsvUrl = (kind) => `/api/analyses/export.csv?kind=${kind}`
+
+// 휴대폰 앱(안드로이드·iOS) 안에서 열렸는지 (capacitor.config.js 의 appendUserAgent).
+// 앱 화면은 파일 내려받기를 못 해서, CSV 는 휴대폰 브라우저에서 받도록 안내해요.
+export const inNativeApp = () => navigator.userAgent.includes('PitchNoteApp')
 export const getAnalysis = (id) => request(`/api/analyses/${id}`)
 // 메모·컨디션 고치기: { memo, pitch_count, fatigue, pain } 중 바꿀 것만. 새 결과(피드백 포함)를 돌려줘요.
 export const editAnalysis = (id, changes) => request(`/api/analyses/${id}`, { method: 'PATCH', json: changes })

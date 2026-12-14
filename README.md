@@ -65,7 +65,9 @@ pitch-note/
 │   │   └── seed_demo.py        데모 계정·기록·팀 만들기
 │   └── tests/               자동 테스트 (pytest)
 └── frontend/                React 화면 (Vite)
-    ├── public/              PWA 파일 (manifest, 서비스 워커, 아이콘)
+    ├── public/              PWA 파일 (manifest, 서비스 워커, 아이콘), offline.html(앱이 서버에 못 붙을 때)
+    ├── capacitor.config.js  휴대폰 앱 설정 (5-1절)
+    ├── android/ ios/        휴대폰 앱 프로젝트 (Capacitor 가 만든 것)
     └── src/
         ├── pages/           홈, 업로드, 분석 중, 결과, 비교, 로그인, 팀, 피드, 글쓰기, 게시글, 팀원
         ├── components/      DeviceGate(기기 확인), AnalysisViewer, PostCard, 공통 부품
@@ -277,6 +279,54 @@ cloudflared tunnel --no-autoupdate --url http://127.0.0.1:8000
     (밖에서 서버에 바로 접속할 수 없고 프록시를 거쳐야만 들어오는 곳에서만 `*` 를 쓰세요.)
   - 설정을 안 해도 위험하진 않아요. 프록시 주소(내부 주소)는 IP 제한에서 빼고, 사람별 제한만 걸어요.
 - 설치 방법: 아이폰은 Safari 공유 버튼 → "홈 화면에 추가", 안드로이드는 크롬 메뉴 → "앱 설치".
+
+## 5-1. 휴대폰 앱으로 만들기 (안드로이드·iOS, Capacitor)
+
+`frontend/android`, `frontend/ios` 는 [Capacitor](https://capacitorjs.com) 로 만든 앱 프로젝트예요.
+앱은 **서버 주소를 여는 껍데기**예요. 켜면 `PITCH_NOTE_APP_URL` 의 웹앱을 그대로 열어요 (`frontend/capacitor.config.js`).
+
+- 화면과 서버가 같은 주소라서 로그인 쿠키가 그대로 동작해요. 화면을 고치면 서버만 새로 올리면 돼요 (앱 업데이트 필요 없음).
+- 그래서 **먼저 https 서버가 있어야 해요** (5절). cloudflared 임시 터널은 켤 때마다 주소가 바뀌어서 앱용으로는 안 맞아요.
+- 서버에 연결하지 못하면 앱 안의 안내 화면(`public/offline.html`)이 나와요.
+- 앱 안에서는 CSV 내려받기 대신 "휴대폰 브라우저에서 받아 주세요" 안내가 나와요 (앱 화면은 파일 내려받기를 못 해요).
+- 아이콘·시작 화면은 `backend` 폴더에서 `python scripts/make_icons.py` 로 다시 만들어요 (웹 아이콘과 같은 야구공).
+
+### 안드로이드
+
+[Android Studio](https://developer.android.com/studio) 설치 (자바도 같이 깔려요) 후
+
+```powershell
+cd C:\SWS\pitch-note\frontend
+$env:PITCH_NOTE_APP_URL = "https://내-서버-주소"
+npm run app:sync       # 화면 빌드 + 앱 프로젝트에 넣기
+npm run app:android    # Android Studio 가 열려요 → ▶ Run (휴대폰을 USB 로 연결)
+```
+
+- 스토어용: Android Studio 메뉴 **Build → Generate Signed App Bundle** → `.aab` 를 [Play Console](https://play.google.com/console) 에 올려요.
+  이때 만드는 **서명 키(.jks)와 비밀번호는 잃어버리면 앱을 다시는 업데이트할 수 없어요.** git 에 올리지 말고 따로 보관하세요.
+- 버전 올리기: `android/app/build.gradle` 의 `versionCode`(숫자, 올릴 때마다 +1)·`versionName`.
+
+### iOS (아이폰·아이패드)
+
+iOS 앱은 **Mac + Xcode** 에서만 만들 수 있어요 (Apple 규칙). 스토어에 올리려면 Apple Developer 가입(연 99달러)이 필요해요.
+
+```bash
+# Mac 터미널에서
+cd pitch-note/frontend
+npm ci
+export PITCH_NOTE_APP_URL="https://내-서버-주소"
+npm run app:sync       # Windows 에서 나던 symlink 오류는 Mac 에서는 안 나요
+npm run app:ios        # Xcode 가 열려요 → Signing & Capabilities 에서 Team 고르기 → ▶ Run
+```
+
+- 스토어용: Xcode **Product → Archive** → Distribute App → App Store Connect.
+- 카메라·마이크·사진 보관함 허락을 받을 때 보이는 문장은 `ios/App/App/Info.plist` 에 있어요.
+
+### 스토어에 올리기 전에 알아 둘 점
+- 개인정보 처리방침(`/privacy`)에 **운영자 연락처**를 채워야 해요. 두 스토어 모두 처리방침 주소를 요구해요.
+- 만 14세 미만 회원 처리(가입 제한 또는 보호자 동의)를 먼저 정해야 해요.
+- 애플은 '웹사이트를 그대로 감싼 앱'을 거절할 수 있어요 (App Store 심사 지침 4.2). 거절되면 PWA(5절)로 써도 기능은 같아요.
+- 앱 고유 이름 `com.baseballnote.app`(`capacitor.config.js` 의 `appId`)은 스토어에 한 번 올리면 못 바꿔요.
 
 ## 6. 테스트
 

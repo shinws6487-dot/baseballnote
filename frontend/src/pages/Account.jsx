@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { changeNickname, changePassword, deleteAccount, exportCsvUrl, getAccount, listBlocks, unblockUser } from '../api.js'
+import { changeNickname, changePassword, deleteAccount, exportCsvUrl, getAccount, inNativeApp, listBlocks, unblockUser } from '../api.js'
 import { useAuth } from '../authContext.js'
 import { ErrorBox, Loading, PageHeader } from '../components/Common.jsx'
 
@@ -41,14 +41,18 @@ export default function Account() {
           <section className="card account-card">
             <h2>내 기록 내려받기</h2>
             <p className="small muted">완료된 기록을 엑셀에서 열 수 있는 CSV 파일로 받아요. 탈퇴하기 전에 받아 두세요.</p>
-            <div className="grid-2">
-              <a href={exportCsvUrl('pitch')} download className="outline-button">
-                투구 기록
-              </a>
-              <a href={exportCsvUrl('bat')} download className="outline-button">
-                타격 기록
-              </a>
-            </div>
+            {inNativeApp() ? (
+              <p className="small">앱에서는 파일을 받을 수 없어요. 휴대폰 브라우저로 로그인해서 받아 주세요.</p>
+            ) : (
+              <div className="grid-2">
+                <a href={exportCsvUrl('pitch')} download className="outline-button">
+                  투구 기록
+                </a>
+                <a href={exportCsvUrl('bat')} download className="outline-button">
+                  타격 기록
+                </a>
+              </div>
+            )}
           </section>
 
           <BlockedPeople />

@@ -8,7 +8,7 @@ import reactRefresh from 'eslint-plugin-react-refresh'
 import globals from 'globals'
 
 export default defineConfig([
-  globalIgnores(['dist']), // 빌드 결과물은 검사하지 않아요
+  globalIgnores(['dist', 'android', 'ios']), // 빌드 결과물·휴대폰 앱 폴더(빌드 결과물 복사본이 들어 있어요)는 검사하지 않아요
   {
     files: ['**/*.{js,jsx}'],
     extends: [
@@ -30,5 +30,10 @@ export default defineConfig([
     // 서비스 워커는 브라우저 창이 아니라 서비스 워커 환경에서 돌아가요 (self, caches 같은 이름을 써요)
     files: ['public/sw.js'],
     languageOptions: { globals: globals.serviceworker },
+  },
+  {
+    // 휴대폰 앱 설정은 브라우저가 아니라 내 PC 의 Node 가 읽어요 (process.env 를 써요)
+    files: ['capacitor.config.js'],
+    languageOptions: { globals: globals.node },
   },
 ])

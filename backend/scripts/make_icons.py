@@ -11,13 +11,19 @@
   icon-maskable-512.png        네모 꽉 채움 — 안드로이드가 원·물방울 등 자기 모양으로 잘라요
                                (잘려도 공이 다 보이게, 가운데 80% '안전 구역' 안에만 그려요)
   apple-touch-icon.png (180)   네모 꽉 채움 — 아이폰이 알아서 모서리를 둥글게 잘라요
+
+휴대폰 앱 폴더(frontend/android, frontend/ios)가 있으면 앱 아이콘·시작 화면도 같이 바꿔요
+  (Capacitor 기본 로고 대신 야구공. 파일 이름·크기는 Capacitor 가 만든 그대로 써요)
 """
 from pathlib import Path
 
 import cv2
 import numpy as np
 
-OUT = Path(__file__).resolve().parents[2] / "frontend" / "public" / "icons"
+FRONT = Path(__file__).resolve().parents[2] / "frontend"
+OUT = FRONT / "public" / "icons"
+ANDROID_RES = FRONT / "android" / "app" / "src" / "main" / "res"
+IOS_ASSETS = FRONT / "ios" / "App" / "App" / "Assets.xcassets"
 SS = 4   # 4배 크게 그린 뒤 줄여서 테두리를 매끄럽게 해요 (안티에일리어싱)
 
 
@@ -111,6 +117,50 @@ def make(size: int, ball_ratio: float, rounded: bool) -> np.ndarray:
     return cv2.resize(rgba, (size, size), interpolation=cv2.INTER_AREA)
 
 
+def circle_cut(rgba: np.ndarray) -> np.ndarray:
+    """동그란 아이콘 (안드로이드 ic_launcher_round): 원 밖은 투명하게."""
+    size = rgba.shape[0]
+    mask = np.zeros((size, size), np.uint8)
+    cv2.circle(mask, (size // 2, size // 2), size // 2, 255, -1, cv2.LINE_AA)
+    rgba[..., 3] = np.minimum(rgba[..., 3], mask)
+    return rgba
+
+
+def splash(w: int, h: int) -> np.ndarray:
+    """시작 화면: 잔디색 바탕 가운데 야구공 (아주 커서 4배로 그리지 않아요)."""
+    img = np.full((h, w, 3), GRASS, np.uint8)
+    r = min(w, h) * 0.12
+    draw_ball(img, w / 2, h / 2, r)
+    return img
+
+
+def native_icons() -> None:
+    """Capacitor 가 만든 앱 아이콘·시작 화면 파일을 같은 이름·크기로 덮어써요."""
+    written = []
+    # 안드로이드: mipmap-*/ic_launcher*.png (foreground 는 108dp 판 위 가운데 66dp 만 보여서 공을 작게)
+    for f in sorted(ANDROID_RES.glob("mipmap-*/ic_launcher*.png")):
+        size = cv2.imread(str(f), cv2.IMREAD_UNCHANGED).shape[0]
+        if f.stem == "ic_launcher_foreground":
+            png = make(size, 0.22, rounded=False)
+        elif f.stem == "ic_launcher_round":
+            png = circle_cut(make(size, 0.33, rounded=False))
+        else:
+            png = make(size, 0.33, rounded=True)
+        written.append((f, png))
+    # iOS 아이콘: 투명한 부분이 있으면 앱스토어가 거절해서 색 3개(BGR)만 저장해요
+    for f in sorted(IOS_ASSETS.glob("AppIcon.appiconset/*.png")):
+        size = cv2.imread(str(f)).shape[0]
+        written.append((f, make(size, 0.32, rounded=False)[..., :3]))
+    # 시작 화면: 안드로이드 drawable*/splash.png, iOS Splash.imageset/*.png
+    for f in sorted([*ANDROID_RES.glob("drawable*/splash.png"), *IOS_ASSETS.glob("Splash.imageset/*.png")]):
+        h, w = cv2.imread(str(f)).shape[:2]
+        written.append((f, splash(w, h)))
+    for f, png in written:
+        cv2.imwrite(str(f), png)
+    if written:
+        print(f"휴대폰 앱 아이콘·시작 화면 {len(written)}개를 바꿨어요")
+
+
 def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     files = {
@@ -122,6 +172,7 @@ def main() -> None:
     for name, png in files.items():
         cv2.imwrite(str(OUT / name), png)
         print(f"만들었어요: {OUT / name} ({png.shape[1]}×{png.shape[0]})")
+    native_icons()
 
 
 if __name__ == "__main__":
