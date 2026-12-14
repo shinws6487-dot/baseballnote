@@ -78,6 +78,7 @@ frontend/src/
   components/             DeviceGate, AnalysisViewer, PostCard, CameraGuide(촬영 도우미), Common, Icons
   auth.jsx authContext.js(useAuth) api.js format.js styles.css
 frontend/eslint.config.js  ESLint 설정 (npm run lint)
+frontend/capacitor.config.js  휴대폰 앱(Capacitor) 설정. android/ ios/ 는 앱 프로젝트 (README 5-1절)
 ```
 
 ## 내 PC 실행 환경 (Windows)
@@ -172,6 +173,11 @@ frontend/eslint.config.js  ESLint 설정 (npm run lint)
 - 인터넷이 끊겨 못 올린 영상은 서버가 아니라 휴대폰 IndexedDB 에 보관 (`pendingUploads.js`), 홈에서 online 이벤트 때 자동 재업로드.
 - 기록 메모·컨디션 고치기(`PATCH /api/analyses/{id}`): 영상은 다시 분석하지 않고 피드백 카드만 다시 만들어요
   (`worker.rebuild_feedback`, 이 기록을 '지난번'으로 쓰는 다음 기록도 같이).
+- **휴대폰 앱(2026-12 사용자 요청)**: Capacitor 로 안드로이드·iOS 앱을 만들어요. 앱은 `PITCH_NOTE_APP_URL`(https 서버)을 여는 껍데기라
+  화면·서버 코드는 웹과 같아요 (같은 주소라 로그인 쿠키 그대로). 앱 안인지는 브라우저 정보의 `PitchNoteApp` 으로 알아요(`api.js` 의 `inNativeApp`).
+  앱 화면은 파일 내려받기를 못 해서 CSV 버튼 대신 안내를 보여요. 서버에 못 붙으면 `public/offline.html`.
+  iOS 빌드는 Mac + Xcode 에서만 돼요. `npx cap add/sync ios` 는 Windows 에서 symlink 오류가 나요 (Mac 에서 다시 sync).
+  아이콘·시작 화면은 `scripts/make_icons.py` 가 앱 폴더까지 같이 만들어요. 카메라 권한 문구는 `AndroidManifest.xml`·`Info.plist`.
 - 내 기록 검색(`GET /api/analyses?q=&kind=`)과 CSV 내려받기(`/api/analyses/export.csv`)는 내 기록만 (`user_id` 조건).
 
 ## 다음에 하고 싶은 일 (우선순위 순)
@@ -182,5 +188,6 @@ frontend/eslint.config.js  ESLint 설정 (npm run lint)
    영상 90일 정리·과제 영상 제출·코치용 비교·못 올린 영상 보관·처음 안내·AI 투구 수 참고는 완료)
 3. 운영자 신고 창구 (지금은 팀장 글을 신고해도 그 팀장에게 가요)
 4. 알림을 앱 밖(휴대폰 푸시)으로도 보내기 — 지금은 앱 안 배지·목록만 (지표 흐름 그래프·새 댓글 알림은 완료)
-5. https 배포 (PWA 설치 가능하게) — 잠깐 확인은 cloudflared 임시 터널 (README 5번)
+5. https 배포 (PWA 설치·휴대폰 앱에 꼭 필요) — 잠깐 확인은 cloudflared 임시 터널 (README 5번).
+   배포 후 휴대폰 앱 스토어 등록 (README 5-1절: 서명 키 보관, 운영자 연락처, 애플 심사 4.2)
 6. AI 코치 도우미: 외부 AI 키(OpenAI 등) 연결 — 사용자가 다시 말해 줄 때 (`app/ai/llm.py` 에 같은 모양의 클래스 추가), 실제 선수·코치 피드백으로 knowledge 문서 다듬기
