@@ -85,6 +85,21 @@ def test_operator_report_stays_with_operator_after_transfer(team, monkeypatch):
     assert rid in [r["id"] for r in team["admin"].get("/api/admin/reports").json()]
 
 
+def test_owner_cannot_close_operator_report_on_same_post(team, monkeypatch):
+    # 같은 글에 운영자 신고(팀장이던 때)와 팀장 신고(넘긴 뒤)가 있으면, 팀장 처리는 자기 쪽만 닫아요
+    monkeypatch.setattr(config, "ADMIN_IDS", {team["admin_id"]})
+    gid = team["g"]["id"]
+    post = team["owner"].post(f"/api/groups/{gid}/posts", json={"body": "팀장 글"}).json()
+    team["player"].post(f"/api/posts/{post['id']}/report", json={"reason": "abuse"})
+    op_rid = team["admin"].get("/api/admin/reports").json()[0]["id"]
+    team["owner"].post(f"/api/groups/{gid}/owner", json={"user_id": team["coach_id"]})
+    team["coach"].post(f"/api/posts/{post['id']}/report", json={"reason": "spam"})
+    own = team["coach"].get(f"/api/groups/{gid}/reports").json()
+    assert len(own) == 1 and own[0]["id"] != op_rid
+    assert team["coach"].post(f"/api/reports/{own[0]['id']}/resolve", json={"action": "dismiss"}).json()["resolved"] == 1
+    assert op_rid in [r["id"] for r in team["admin"].get("/api/admin/reports").json()]   # 아직 열려 있어요
+
+
 def test_report_on_member_post_still_goes_to_owner(team):
     gid = team["g"]["id"]
     post = team["coach"].post(f"/api/groups/{gid}/posts", json={"body": "코치 글"}).json()

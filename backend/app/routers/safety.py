@@ -158,7 +158,8 @@ def resolve_report(report_id: int, body: ResolveIn, user: User = Depends(current
     r = db.get(Report, report_id)
     if r is None:
         raise HTTPException(404, "신고를 찾을 수 없어요.")
-    if is_operator_report(db, r):
+    operator = is_operator_report(db, r)
+    if operator:
         require_admin(user)                      # 팀장 글의 신고는 운영자만
     else:
         require_owner(db, r.group_id, user)      # 팀원이 아니면 404, 팀장이 아니면 403
@@ -166,8 +167,10 @@ def resolve_report(report_id: int, body: ResolveIn, user: User = Depends(current
         raise HTTPException(400, "처리 방법은 dismiss(문제없음) 또는 remove(내용 삭제)예요.")
 
     # 같은 글·댓글에 대한 처리 전 신고를 한 번에 처리해요
+    # 단, 운영자 신고와 팀장 신고는 섞지 않아요 (팀장이 처리하면서 운영자 신고까지 닫지 못하게)
     same = select(Report).where(Report.group_id == r.group_id, Report.status == "open",
-                                Report.target_kind == r.target_kind)
+                                Report.target_kind == r.target_kind,
+                                report_to_operator() if operator else ~report_to_operator())
     if r.target_kind == "comment":
         same = same.where(Report.comment_id == r.comment_id) if r.comment_id else same.where(Report.id == r.id)
     else:
